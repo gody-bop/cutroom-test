@@ -40,6 +40,53 @@ html,body{margin:0;padding:0;background:#0b0d13;color:#f2f4f8;font-family:Manrop
   .tool{font-size:8.2px;letter-spacing:-.03em}
   .qbtn{font-size:8.9px;letter-spacing:-.025em;padding:6px 0 5px}
 }
+/* keyframes: diamonds in their own lane under the item, mini
+   diamonds on the blocks, and a panel a thumb can drive */
+#trackKeys{background:#12dcb408;border-bottom:1px solid #1b1f2b}
+.kfspan{position:absolute;height:24px;border-radius:7px;background:#ffffff09;
+  border:1px solid #ffffff17;overflow:visible}
+.kfspan .kflab{position:absolute;left:20px;top:50%;transform:translateY(-50%);
+  font-size:9.5px;font-weight:800;letter-spacing:.02em;color:#9aa3b8;
+  white-space:nowrap;pointer-events:none;text-shadow:0 1px 3px #000}
+.kfspan canvas.kfline{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.kfdia{position:absolute;z-index:5;width:30px;height:30px;margin:-15px 0 0 -15px;
+  padding:0;border:0;background:none;cursor:grab;touch-action:none;
+  display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
+.kfdia i{display:block;width:13px;height:13px;transform:rotate(45deg);
+  border-radius:2.5px;background:currentColor;
+  border:1.6px solid #0b0d13;box-shadow:0 0 0 1px currentColor,0 2px 6px #000a;
+  pointer-events:none}
+.kfdia.sel i{background:#fff;width:15px;height:15px}
+.kfdia:active{cursor:grabbing}
+.kfmini{position:absolute;z-index:4;bottom:2.5px;width:7px;height:7px;margin-left:-3.5px;
+  transform:rotate(45deg);border-radius:1.5px;background:currentColor;
+  border:1px solid #0b0d13;pointer-events:none}
+canvas.kfvoline{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+.kfstatus{display:flex;align-items:center;gap:8px;padding:9px 12px;margin-bottom:10px;
+  border-radius:10px;background:var(--panel2);border:1px solid var(--line);
+  font-size:12.5px;font-weight:700;color:var(--dim);line-height:1.35}
+.kfstatus .dia{flex:none;width:11px;height:11px;transform:rotate(45deg);border-radius:2px;
+  background:#39415a;border:1.5px solid #5a6480}
+.kfstatus.on{color:var(--ink);border-color:rgba(18,220,180,.55)}
+.kfstatus.on .dia{background:var(--acc);border-color:var(--acc)}
+.kfrow{display:flex;gap:7px;margin-bottom:10px}
+.kfrow .btn{flex:1;justify-content:center;min-height:50px;font-size:13px;padding:4px 4px}
+.kfrow .btn.kfadd{flex:1.5;font-size:14px}
+.kfrow .btn:disabled{opacity:.38;pointer-events:none}
+.kfchips{display:flex;flex-wrap:wrap;gap:7px}
+.kfchip{min-height:40px;padding:0 12px;border-radius:10px;background:var(--panel2);
+  border:1px solid var(--line);color:var(--dim);font-size:12px;font-weight:800;
+  display:inline-flex;align-items:center;gap:7px}
+.kfchip i{width:8px;height:8px;transform:rotate(45deg);border-radius:1.5px;
+  background:currentColor;flex:none}
+.kfchip.on{color:var(--acc);border-color:rgba(18,220,180,.6);background:var(--acc-dim)}
+.kfsteps{margin:0 0 14px;padding:9px 12px;border-radius:11px;background:#12dcb40d;
+  border:1px solid rgba(18,220,180,.28);font-size:12.5px;line-height:1.6;color:var(--dim)}
+.kfsteps b{color:var(--ink)}
+@media (max-width:900px){
+  .qbtn{font-size:8.5px}
+  .kfdia{width:34px;height:34px;margin:-17px 0 0 -17px}
+}
 </style>
 </head>
 <body>
@@ -151,7 +198,8 @@ const ICONS={
   penTool:'<path d="m12 19 7-7 3 3-7 7-3-3z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="m2 2 7.6 7.6"/><circle cx="11" cy="11" r="2"/>',
   line:'<path d="M3 12h15M14 6l6 6-6 6"/>',
   bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/>',
-  layout:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>' 
+  layout:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
+  keyframe:'<path d="M3 18.5h18" opacity=".45"/><path d="M7 5.5 10.5 9 7 12.5 3.5 9z" fill="currentColor" stroke="none"/><path d="M17 11.5 20.5 15 17 18.5 13.5 15z"/><path d="M10.5 9.8c2.4.6 3.4 2 4.6 4" stroke-dasharray="2.4 2.2"/>'
 };
 const icon=(n,s=20)=>'<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICONS[n]||"")+'</svg>';
 
@@ -323,7 +371,7 @@ function selectFeature(c,kind,id){
    no guide box on the preview — the clip just looks like a clip again */
 function deselectAll(){
   const had=S.sel||featSel;
-  S.sel=null; featSel=null; animSelId=null;
+  S.sel=null; featSel=null; animSelId=null; kfMusic=false; kfSelId=null;
   clearTransMark(false);
   renderTimeline(); renderInspector(); syncToolbar();
   return !!had;
@@ -355,7 +403,7 @@ function duplicateFeature(c,kind,e){
 /* split / duplicated clips get their own bars, never shared ids */
 function reidFeatures(c){
   ["anim","fx","filter","adjust"].forEach(k=>featList(c,k).forEach(e=>e.id=uid()));
-  return c;
+  return kfReid(c);                     /* and its own keyframe diamonds */
 }
 const cutoutActive=c=>{const k=c.cutout;return !!(k&&(k.auto||(k.strokes&&k.strokes.length)))};
 const clipDur=c=>Math.max(0.05,(c.out-c.in)/c.speed);
@@ -371,6 +419,150 @@ function clipAt(t){
 const selClip=()=>S.sel&&S.sel.kind==="clip"?S.clips.find(c=>c.id===S.sel.id):null;
 const selText=()=>S.sel&&S.sel.kind==="text"?S.texts.find(c=>c.id===S.sel.id):null;
 const selOver=()=>S.sel&&S.sel.kind==="overlay"?S.overlays.find(c=>c.id===S.sel.id):null;
+
+/* ---------- keyframes, CapCut-style ----------
+   A diamond says "be exactly like this at this second", and the
+   editor travels between diamonds by itself. Three kinds, all in
+   the item's own seconds (0 = the item's first frame, so moving a
+   clip along the timeline never moves its diamonds):
+   · move — zoom / size, place, rotation and opacity, for clips,
+     text and overlays, nested ones included (a child travels with
+     its parent AND does its own move inside it)
+   · vol  — volume, for the music, a clip's own sound and a video
+     overlay: duck the music under one spoken line, then back up
+   · look — filter, adjust and effect strength on a clip, so a look
+     or an AE effect can build up and melt away instead of snapping
+   No diamonds = the plain static values, exactly as before, so old
+   projects load untouched. Preset animations, transitions, crop,
+   masks and fades all compose on top of whatever the diamonds say,
+   in the preview and in the export alike, because both draw the
+   same frame. Each diamond carries how the travel TO THE NEXT one
+   feels: Smooth (the default), Linear, or Hold. */
+const KF_CHANS={
+  move:{word:"Movement",color:"#12dcb4"},
+  vol:{word:"Volume",color:"#2ee66b"},
+  look:{word:"Look",color:"#ff5d97"}};
+let kfChannel="move", kfMusic=false, kfSelId=null, kfUI=null;
+function kfsOf(item,chan){
+  if(!item.kfs||typeof item.kfs!=="object")item.kfs={};
+  if(!Array.isArray(item.kfs[chan]))item.kfs[chan]=[];
+  return item.kfs[chan];
+}
+const kfCount=item=>!item||!item.kfs?0:
+  ["move","vol","look"].reduce((a,c)=>a+(Array.isArray(item.kfs[c])?item.kfs[c].length:0),0);
+const kfVolMax=kind=>kind==="clip"?1.5:kind==="music"?1.2:1;
+function kfBase(kind,item,chan){
+  if(chan==="vol")return {vol:item.volume==null?(kind==="overlay"?0:1):item.volume};
+  if(chan==="look")return {filter:100,adjust:100,fx:100};
+  if(kind==="text")return {scale:1,x:item.x,y:item.y,rot:0,opacity:1};
+  return {scale:item.scale,x:item.x,y:item.y,rot:item.rot||0,
+          opacity:item.opacity==null?1:item.opacity};
+}
+const kfEaseP=(ease,p)=>ease==="hold"?0
+  :ease==="linear"?p
+  :p*p*(3-2*p);                    /* smooth: gentle at both ends */
+/* what the diamonds say at one second of the item. Before the first
+   and after the last the nearest diamond holds, like CapCut. */
+function kfValue(kind,item,chan,local){
+  const base=kfBase(kind,item,chan);
+  const list=(item.kfs&&Array.isArray(item.kfs[chan])?item.kfs[chan]:[])
+    .filter(k=>k&&k.v&&isFinite(k.t)).slice().sort((a,b)=>a.t-b.t);
+  if(!list.length||local==null)return base;
+  if(local<=list[0].t)return Object.assign({},base,list[0].v);
+  const last=list[list.length-1];
+  if(local>=last.t)return Object.assign({},base,last.v);
+  for(let i=0;i<list.length-1;i++){
+    const a=list[i], b=list[i+1];
+    if(local<a.t||local>b.t)continue;
+    const p=kfEaseP(a.ease,clamp((local-a.t)/Math.max(.001,b.t-a.t),0,1));
+    const out=Object.assign({},base);
+    for(const k in base){
+      const va=a.v[k]==null?base[k]:a.v[k], vb=b.v[k]==null?base[k]:b.v[k];
+      out[k]=va+(vb-va)*p;
+    }
+    return out;
+  }
+  return Object.assign({},base,last.v);
+}
+const kfDur=(kind,item)=>kind==="clip"?clipDur(item)
+  :kind==="music"?Math.max(.1,totalDur()):Math.max(.1,item.dur||.1);
+const kfStart=(kind,item)=>kind==="clip"?(clipStarts()[S.clips.indexOf(item)]||0)
+  :kind==="music"?0:(item.start||0);
+const kfLocalNow=(kind,item)=>S.time-kfStart(kind,item);
+const kfAt=(list,t,tol)=>list.find(k=>Math.abs(k.t-t)<=(tol==null?.045:tol))||null;
+function kfSort(list){list.sort((a,b)=>a.t-b.t);return list}
+/* the diamond at this second, made from what the picture looks like
+   right now if there is not one — so a new diamond never makes the
+   frame jump, it just pins it */
+function kfEnsure(kind,item,chan,t){
+  const list=kfsOf(item,chan), dur=kfDur(kind,item);
+  t=Math.round(clamp(t,0,dur)*100)/100;
+  const had=kfAt(list,t);
+  if(had)return {kf:had,created:false};
+  const kf={id:uid(),t,ease:"smooth",v:kfValue(kind,item,chan,t)};
+  list.push(kf); kfSort(list);
+  return {kf,created:true};
+}
+function kfName(kind,item){
+  if(kind==="music")return "Music";
+  if(kind==="clip")return "Clip "+(S.clips.indexOf(item)+1);
+  if(kind==="text")return "Text · "+(item.text||"").replace(/\s+/g," ").slice(0,22);
+  return layerName(item);
+}
+function kfChannelsFor(kind,item){
+  if(kind==="music")return ["vol"];
+  if(kind==="clip")return ["move","vol","look"];
+  if(kind==="overlay"){
+    const m=item.mediaId&&MEDIA.get(item.mediaId);
+    return m&&m.kind==="video"?["move","vol"]:["move"];
+  }
+  return ["move"];
+}
+/* whose diamonds are we editing? The music when it was asked for,
+   else the picked thing, else the clip under the playhead */
+function kfTarget(){
+  if(kfMusic&&S.music)return {kind:"music",item:S.music};
+  const c=selClip(); if(c)return {kind:"clip",item:c};
+  const tx=selText(); if(tx)return {kind:"text",item:tx};
+  const o=selOver(); if(o)return {kind:"overlay",item:o};
+  const at=clipAt(S.time);
+  return at?{kind:"clip",item:at.clip}:null;
+}
+function kfReid(item){
+  if(item&&item.kfs)["move","vol","look"].forEach(c=>
+    (item.kfs[c]||[]).forEach(k=>k.id=uid()));
+  return item;
+}
+/* split: both pieces keep the move they were in the middle of. The
+   cut second becomes a diamond on each side, valued exactly as the
+   picture looked at the cut, so nothing jumps across the split. */
+function kfSplit(c,b,cut,durOld){
+  ["move","vol","look"].forEach(chan=>{
+    const list=(c.kfs&&c.kfs[chan])||[];
+    if(!list.length){if(b.kfs)b.kfs[chan]=[];return}
+    const vCut=kfValue("clip",c,chan,cut);
+    const before=list.filter(k=>k.t<cut-.001).sort((x,y)=>x.t-y.t);
+    const after=list.filter(k=>k.t>cut+.001).sort((x,y)=>x.t-y.t);
+    const segEase=before.length?before[before.length-1].ease||"smooth":"smooth";
+    c.kfs[chan]=kfSort(before.concat(
+      [{id:uid(),t:Math.round(cut*100)/100,ease:"smooth",v:Object.assign({},vCut)}]));
+    if(!b.kfs)b.kfs={};
+    b.kfs[chan]=kfSort([{id:uid(),t:0,ease:segEase,v:Object.assign({},vCut)}].concat(
+      after.map(k=>({id:uid(),t:Math.round((k.t-cut)*100)/100,
+        ease:k.ease||"smooth",v:Object.assign({},k.v)}))));
+  });
+}
+/* trimming the head: the diamonds stay on the same moments of the
+   footage, so their seconds slide with the new first frame */
+function kfShift(item,origKfs,delta){
+  if(!origKfs||!delta)return;
+  ["move","vol","look"].forEach(chan=>{
+    if(!Array.isArray(origKfs[chan])||!origKfs[chan].length)return;
+    item.kfs=item.kfs||{};
+    item.kfs[chan]=origKfs[chan].map(k=>Object.assign({},k,
+      {t:Math.round((k.t-delta)*100)/100,v:Object.assign({},k.v)}));
+  });
+}
 
 /* ---------- overlay layers: a tree, not a pile ----------
    An overlay can live on the video, or INSIDE another overlay — a
@@ -522,7 +714,7 @@ function duplicateOverlayTree(o){
     const b=JSON.parse(JSON.stringify(k,(key,v)=>key&&key[0]==="_"?undefined:v));
     b.id=ids.get(k.id);
     if(ids.has(k.parentId))b.parentId=ids.get(k.parentId);
-    return b;
+    return kfReid(b);
   });
   clones[0].x=clamp(clones[0].x+5,-20,120);
   clones[0].y=clamp(clones[0].y+5,-20,120);
@@ -944,9 +1136,11 @@ function gradeAt(c,local){
     const w=timedWindow(e,dur);
     return local>=w.start&&local<=w.start+w.D};
   const g={b:0,c:0,s:0,temp:0,hue:0,sepia:0,gray:0,blur:0,vig:0,grain:0};
+  /* Look diamonds ride the bars: 100% is the bar as set, 0 is off */
+  const look=local==null?{filter:100,adjust:100,fx:100}:kfValue("clip",c,"look",local);
   for(const e of filtsOf(c)){
     if(!on(e))continue;
-    const f=FILTERS[e.name]||{}, k=clamp(e.amt,0,100)/100;
+    const f=FILTERS[e.name]||{}, k=clamp(e.amt,0,100)/100*clamp(look.filter,0,150)/100;
     g.b+=(f.b||0)*k; g.c+=(f.c||0)*k; g.s+=(f.s||0)*k; g.temp+=(f.temp||0)*k;
     g.hue+=(f.hue||0)*k; g.sepia+=(f.sepia||0)*k;
     g.gray=Math.max(g.gray,(f.gray||0)*k); g.blur+=(f.blur||0)*k;
@@ -954,9 +1148,9 @@ function gradeAt(c,local){
   }
   for(const e of adjsOf(c)){
     if(!on(e))continue;
-    const a=e.adj;
-    g.b+=a.b; g.c+=a.c; g.s+=a.s; g.temp+=a.temp; g.hue+=a.hue;
-    g.blur+=a.blur; g.vig+=a.vig; g.grain+=a.grain;
+    const a=e.adj, k=clamp(look.adjust,0,150)/100;
+    g.b+=a.b*k; g.c+=a.c*k; g.s+=a.s*k; g.temp+=a.temp*k; g.hue+=a.hue*k;
+    g.blur+=a.blur*k; g.vig+=a.vig*k; g.grain+=a.grain*k;
   }
   return g;
 }
@@ -1955,8 +2149,12 @@ function fxEntryWindow(f,local,dur){
 /* text and overlay layers still carry their one effect this way */
 const fxWindow=(item,local,dur)=>fxEntryWindow(fxOf(item),local,dur);
 /* every effect bar covering this second of the clip, in stack order */
-const clipFxWindows=(c,local,dur)=>
-  fxsOf(c).map(f=>fxEntryWindow(f,local,dur)).filter(Boolean);
+const clipFxWindows=(c,local,dur)=>{
+  const k=clamp(kfValue("clip",c,"look",local).fx,0,150)/100;
+  return fxsOf(c).map(f=>fxEntryWindow(f,local,dur)).filter(Boolean)
+    .map(w=>{w.amt=clamp(w.amt*k,0,1);return w})
+    .filter(w=>w.amt>.004||TIME_FX.has(w.name));
+};
 /* speed ramp, freeze impact and stutter really do move the SOURCE frame,
    not just shake the picture. The sound keeps its own time. */
 function timeFxMap(w,local){
@@ -3518,7 +3716,8 @@ function drawClip(c,local,dur,index,extraPar){
   const fxws=clipFxWindows(c,local,dur);
   const src=croppedSrc(c,sourceOf(c,srcTimeOf(c,clipSourceLocal(fxws,local)))); if(!src)return;
   const mo=motionOf(c,local,dur);
-  let scale=c.scale*mo.s, ox=c.x+mo.ox, oy=c.y+mo.oy, rot=c.rot+mo.rot, alpha=c.opacity*mo.alpha;
+  const kv=kfValue("clip",c,"move",local);   /* diamonds first, preset animation on top */
+  let scale=kv.scale*mo.s, ox=kv.x+mo.ox, oy=kv.y+mo.oy, rot=kv.rot+mo.rot, alpha=kv.opacity*mo.alpha;
   const transPar=extraPar||
     (index>0&&c.trans!=="none"&&local<c.transDur ? transParams(c.trans,clamp(local/c.transDur,0,1)) : null);
   if(c.fadeIn>0&&local<c.fadeIn&&!extraPar)alpha*=local/c.fadeIn;
@@ -3576,12 +3775,13 @@ function drawOverlay(o,t,cw,ch,alphaIn,depth){
   overOf(o);
   const local=t-o.start;
   if(o.hidden||local<0||local>o.dur||depth>15)return;
-  const w=Math.max(2,cw*o.scale/100), hh=Math.max(2,w*overAR(o));
+  const kv=kfValue("overlay",o,"move",local);
+  const w=Math.max(2,cw*kv.scale/100), hh=Math.max(2,w*overAR(o));
   const mo=motionOf(o,local,o.dur);
   const fade=Math.min(1,local/.15)*Math.min(1,(o.dur-local)/.15+.001);
-  const pop=animsOf(o,false).length?1:.88+.12*eOut(clamp(local/.28,0,1));
-  const alpha=clamp((alphaIn==null?1:alphaIn)*o.opacity*mo.alpha*fade,0,1);
-  const cx=(o.x-50)/100*cw+mo.ox/100*cw, cy=(o.y-50)/100*ch+mo.oy/100*ch;
+  const pop=animsOf(o,false).length||(o.kfs&&o.kfs.move&&o.kfs.move.length)?1:.88+.12*eOut(clamp(local/.28,0,1));
+  const alpha=clamp((alphaIn==null?1:alphaIn)*kv.opacity*mo.alpha*fade,0,1);
+  const cx=(kv.x-50)/100*cw+mo.ox/100*cw, cy=(kv.y-50)/100*ch+mo.oy/100*ch;
   const shape=o.shape==="none"?"rect":o.shape;
   ctx.save();
   ctx.translate(cx,cy);
@@ -3591,7 +3791,7 @@ function drawOverlay(o,t,cw,ch,alphaIn,depth){
   const fm=ctx.getTransform();
   o._frame={rot:Math.atan2(fm.b,fm.a),sx:Math.hypot(fm.a,fm.b)||1,
             sy:Math.hypot(fm.c,fm.d)||1,cw,ch};
-  ctx.rotate(((o.rot||0)+mo.rot)*Math.PI/180);
+  ctx.rotate(((kv.rot||0)+mo.rot)*Math.PI/180);
   if(mo.kx||mo.ky)ctx.transform(1,mo.ky||0,mo.kx||0,1,0,0);
   ctx.scale(pop*mo.s*mo.sx,pop*mo.s*mo.sy);
   const m=ctx.getTransform();
@@ -4383,7 +4583,8 @@ function drawText(tx,t){
   const local=t-tx.start; if(local<0||local>tx.dur)return;
   let str=tx.upper?tx.text.toUpperCase():tx.text;
   const stack=textStack(tx,local), tp=stack.tp;
-  const alpha=tp.alpha, scale=tp.scale, dy=tp.dy/100*CH, dx=tp.dx/100*CW;
+  const kv=kfValue("text",tx,"move",local);
+  const alpha=tp.alpha*kv.opacity, scale=tp.scale*kv.scale, dy=tp.dy/100*CH, dx=tp.dx/100*CW;
   if(stack.typeE){
     const n=Math.floor(entryProgress(stack.typeE,local,tx.dur,tx)*str.length);
     str=str.slice(0,n)+(Math.floor(t*2.4)%2?"▌":"");
@@ -4392,8 +4593,8 @@ function drawText(tx,t){
   const size=CW*tx.size/100;
   ctx.save();
   ctx.globalAlpha=clamp(alpha,0,1);
-  ctx.translate(CW*tx.x/100+dx, CH*tx.y/100+dy);
-  ctx.rotate(tp.rot*Math.PI/180);
+  ctx.translate(CW*kv.x/100+dx, CH*kv.y/100+dy);
+  ctx.rotate((tp.rot+kv.rot)*Math.PI/180);
   if(tp.kx)ctx.transform(1,0,tp.kx,1,0,0);
   ctx.scale(scale*tp.sx,scale*tp.sy);
   {const flt=[tp.blur>.1?"blur("+(tp.blur*CW/720)+"px)":"",
@@ -4503,7 +4704,8 @@ function drawText(tx,t){
   if(style){ctx.shadowBlur=0;ctx.shadowOffsetX=0;ctx.shadowOffsetY=0;
     style.overs.forEach(fn=>fn())}
   ctx.restore(); ctx.filter="none";
-  tx._box={x:CW*tx.x/100-maxW/2-size*.3,y:CH*tx.y/100-totalH/2-size*.2,w:maxW+size*.6,h:totalH+size*.4};
+  tx._box={x:CW*kv.x/100-(maxW/2+size*.3)*kv.scale,y:CH*kv.y/100-(totalH/2+size*.2)*kv.scale,
+    w:(maxW+size*.6)*kv.scale,h:(totalH+size*.4)*kv.scale};
 }
 function wrapText(str,maxW){
   const out=[];
@@ -4577,7 +4779,7 @@ function syncMedia(t){
     if(m&&m.kind==="video"){
       const el=elFor(c); activeIds.add(c.id);
       const target=clamp(srcTimeOf(c,at.local),0,Math.max(0,(el.duration||m.duration)-0.03));
-      let vol=c.muted||c.reversed?0:c.volume;
+      let vol=c.muted||c.reversed?0:kfValue("clip",c,"vol",at.local).vol;
       if(c.fadeIn>0)vol*=clamp(at.local/c.fadeIn,0,1);
       if(c.fadeOut>0)vol*=clamp((at.dur-at.local)/c.fadeOut,0,1);
       setGain(c.id,el,vol);
@@ -4618,7 +4820,7 @@ function syncMedia(t){
     const local=t-o.start;
     if(local<0||local>o.dur)continue;
     const el=elFor(o); activeIds.add(o.id);
-    setGain(o.id,el,o.volume||0);
+    setGain(o.id,el,kfValue("overlay",o,"vol",local).vol||0);
     const target=(o.in||0)+local;
     if(S.playing){ if(Math.abs(el.currentTime-target)>0.32&&!el.seeking)el.currentTime=target;
       if(el.paused)el.play().catch(()=>{}); }
@@ -4629,7 +4831,7 @@ function syncMedia(t){
     if(el&&m){
       activeIds.add(S.music.id);
       const total=totalDur();
-      let vol=S.music.volume;
+      let vol=kfValue("music",S.music,"vol",t).vol;   /* the duck, then the fades on top */
       if(S.music.fadeIn>0)vol*=clamp(t/S.music.fadeIn,0,1);
       if(S.music.fadeOut>0)vol*=clamp((total-t)/S.music.fadeOut,0,1);
       setGain(S.music.id,el,S.clips.length?vol:0);
@@ -4696,6 +4898,7 @@ function splitAtPlayhead(){
   const inside=local>=0.12&&local<=dur-0.12;
   const cutSrc=srcTimeOf(c,inside?local:dur/2);
   const b=reidFeatures(JSON.parse(JSON.stringify(c))); b.id=uid(); b.trans="none"; b.fadeIn=0;
+  kfSplit(c,b,inside?local:dur/2,dur);
   if(c.reversed){ b.out=cutSrc; c.in=cutSrc; } else { b.in=cutSrc; c.out=cutSrc; }
   c.fadeOut=0;
   S.clips.splice(i+1,0,b);
@@ -4800,6 +5003,8 @@ function renderQuickbar(){
     qb("crop","Crop",()=>openCropClip()),
     qb("transition","Transition",openTransitions),
     qb("animate","Animate",()=>{const c=clipForAction();if(c&&!selClip())S.sel={kind:"clip",id:c.id};setTool("animate")}),
+    qb("keyframe","◆ Keys",()=>{const t=kfSelTarget()||kfTarget();
+      if(t)kfOpen(t.kind,t.item,t.kind==="music"?"vol":kfChannel)},"hot"),
     qb("type","Text",()=>addText()),
     qb("trash","Delete",()=>{if(S.sel)deleteSelected()},"danger")
   );
@@ -4867,6 +5072,7 @@ function splitAtPlayheadSilent(){
   const at=clipAt(S.time); if(!at)return;
   const c=at.clip, cutSrc=srcTimeOf(c,at.local);
   const b=reidFeatures(JSON.parse(JSON.stringify(c))); b.id=uid(); b.trans="none"; b.fadeIn=0;
+  kfSplit(c,b,at.local,at.dur);
   if(c.reversed){b.out=cutSrc;c.in=cutSrc}else{b.in=cutSrc;c.out=cutSrc}
   c.fadeOut=0; S.clips.splice(at.index+1,0,b); elFor(b);
 }
@@ -4974,6 +5180,7 @@ function renderTimeline(){
     if(c.design)badges.push(c.design.role==="outro"?"outro":"intro");
     if(c.muted)badges.push("muted");
     if(c.trans!=="none"&&i>0)badges.push("⇥ "+c.trans);
+    if(kfCount(c))badges.push("◆ "+kfCount(c));
     /* a picked bar means the clip itself looks unpicked — one at a time */
     const b=h("div",{class:"block clip-block"+(c.design?" design-block":"")+(m.thumb?"":" nothumb")+
         (S.sel?.id===c.id&&S.sel.kind==="clip"&&!featSel?" sel":""),
@@ -4981,6 +5188,7 @@ function renderTimeline(){
       h("div",{class:"film",style:m.thumb?{backgroundImage:`url("${m.thumb}")`}:{}}),
       h("div",{class:"blabel",text:m.name.replace(/\.[^.]+$/,"")}),
       h("div",{class:"bsub"},h("i",{text:fmtS(d)}),badges.map(t=>h("i",{text:t}))),
+      kfMinis("clip",c,d),
       h("div",{class:"handle l","data-h":"l"}),h("div",{class:"handle r","data-h":"r"}));
     b.addEventListener("pointerdown",e=>blockPointer(e,"clip",c,b));
     main.append(b);
@@ -5065,6 +5273,7 @@ function renderTimeline(){
     const b=h("div",{class:"block text-block"+(S.sel?.id===tx.id?" sel":""),
         style:{left:(tx.start*S.pxPerSec)+"px",width:Math.max(16,tx.dur*S.pxPerSec-2)+"px"}},
       h("div",{class:"blabel",text:(tx.kind==="sticker"?"":"T · ")+tx.text.replace(/\n/g," ")}),
+      kfMinis("text",tx,tx.dur),
       h("div",{class:"handle l","data-h":"l"}),h("div",{class:"handle r","data-h":"r"}));
     b.addEventListener("pointerdown",e=>blockPointer(e,"text",tx,b));
     txt.append(b);
@@ -5092,6 +5301,7 @@ function renderTimeline(){
       m&&m.thumb?h("div",{class:"film",style:{backgroundImage:`url("${m.thumb}")`}}):null,
       h("div",{class:"blabel",style:{top:"6px"},
         text:(depth?"↳ ".repeat(Math.min(depth,3)):"")+layerName(o)+(kids?"  · "+kids+" inside":"")}),
+      kfMinis("overlay",o,o.dur),
       h("div",{class:"handle l","data-h":"l"}),h("div",{class:"handle r","data-h":"r"}));
     b.addEventListener("pointerdown",e=>blockPointer(e,"overlay",o,b));
     over.append(b);
@@ -5115,8 +5325,14 @@ function renderTimeline(){
       const hh=3+rnd()*22*beat;
       x2.fillRect(px,(30-hh)/2,2.2,hh);
     }
-    b.append(wc,h("div",{class:"blabel",text:"♪ "+m.name.replace(/\.[^.]+$/,"")}));
-    b.addEventListener("pointerdown",()=>setTool("audio"));
+    b.append(wc);
+    if(S.music.kfs&&S.music.kfs.vol&&S.music.kfs.vol.length)
+      b.append(kfVolCanvas("music",S.music,total,30,"kfvoline"));
+    b.append(h("div",{class:"blabel",text:"♪ "+m.name.replace(/\.[^.]+$/,"")+
+      (kfCount(S.music)?"   ◆ "+kfCount(S.music):"")}),...kfMinis("music",S.music,total));
+    b.addEventListener("pointerdown",()=>{
+      if(S.tool==="keyframes")kfOpen("music",S.music,"vol"); else setTool("audio");
+    });
     aud.append(b);
   }else if(S.clips.length){
     aud.append(h("button",{class:"addlane",html:icon("plus",16),onclick:()=>setTool("audio")},
@@ -5130,6 +5346,7 @@ function renderTimeline(){
   renderQuickbar();
   $("#trackOver").style.display=(S.overlays.length||S.clips.length)?"":"none";
   $("#trackAudio").style.display=(S.music||S.clips.length)?"":"none";
+  renderKfLane();
   updatePlayhead(false);
   const zr=$("#tlZoomRow"); if(zr)zr.classList.toggle("show",S.clips.length>0);
   syncTimelineZoomUI();
@@ -5141,6 +5358,7 @@ function updatePlayhead(follow){
   ph.style.left=(S.time*S.pxPerSec)+"px";
   const tc=$("#tcode");
   if(tc)tc.innerHTML=fmt(S.time)+' <span>/ '+fmt(totalDur())+"</span>";
+  syncKfLive();
   if(follow){
     const sc=$("#tlScroll"), px=S.time*S.pxPerSec;
     if(px>sc.scrollLeft+sc.clientWidth-60||px<sc.scrollLeft)sc.scrollLeft=Math.max(0,px-70);
@@ -5152,13 +5370,16 @@ function blockPointer(e,kind,item,el){
   ensureAudio();
   const wasSel=S.sel&&S.sel.id===item.id&&!featSel;
   featSel=null;                 /* picking the clip itself unpicks its bar */
+  kfMusic=false;
   S.sel={kind,id:item.id};
   /* touching the timeline never puts you back inside an option: the
      panel only follows the selection while a panel is actually showing */
   if(panelShowing()){
-    if(kind==="text"&&!["text","stickers","animate"].includes(S.tool))S.tool="text";
-    if(kind==="overlay")S.tool="overlay";
-    if(kind==="clip"&&(S.tool==="text"||S.tool==="overlay"||S.tool==="stickers"))S.tool=null;
+    if(S.tool!=="keyframes"){   /* diamonds follow whatever you tap */
+      if(kind==="text"&&!["text","stickers","animate"].includes(S.tool))S.tool="text";
+      if(kind==="overlay")S.tool="overlay";
+      if(kind==="clip"&&(S.tool==="text"||S.tool==="overlay"||S.tool==="stickers"))S.tool=null;
+    }
   }
   const handle=e.target.dataset?e.target.dataset.h:null;
   const startX=e.clientX, orig=JSON.parse(JSON.stringify(item));
@@ -5176,6 +5397,7 @@ function blockPointer(e,kind,item,el){
       S.clips.splice(0,S.clips.length,...order0)}
     else{item.start=orig.start; item.dur=orig.dur;
       if(orig.in!=null)item.in=orig.in}
+    if(orig.kfs)item.kfs=JSON.parse(JSON.stringify(orig.kfs));
     renderTimeline();
   };
   /* finger on the join between two videos? glow it and start the wait.
@@ -5194,8 +5416,10 @@ function blockPointer(e,kind,item,el){
     if(kind==="clip"){
       const c=item;
       if(handle==="l"){
-        if(c.reversed)c.out=clamp(orig.out-dt*c.speed,c.in+0.15,m.duration);
-        else c.in=clamp(orig.in+dt*c.speed,0,c.out-0.15);
+        if(c.reversed){c.out=clamp(orig.out-dt*c.speed,c.in+0.15,m.duration);
+          kfShift(c,orig.kfs,(orig.out-c.out)/c.speed)}
+        else{c.in=clamp(orig.in+dt*c.speed,0,c.out-0.15);
+          kfShift(c,orig.kfs,(c.in-orig.in)/c.speed)}
       }else if(handle==="r"){
         if(c.reversed)c.in=clamp(orig.in-dt*c.speed,0,c.out-0.15);
         else c.out=clamp(orig.out+dt*c.speed,c.in+0.15,m.kind==="image"?30:m.duration);
@@ -5210,6 +5434,7 @@ function blockPointer(e,kind,item,el){
       }
     }else{
       if(handle==="l"){const ns=clamp(orig.start+dt,0,orig.start+orig.dur-.2);item.dur=orig.dur-(ns-orig.start);item.start=ns;
+        kfShift(item,orig.kfs,ns-orig.start);
         if(kind==="overlay")item.in=Math.max(0,(orig.in||0)+(ns-orig.start))}
       else if(handle==="r")item.dur=Math.max(.2,orig.dur+dt);
       else item.start=Math.max(0,orig.start+dt);
@@ -5396,33 +5621,38 @@ function initPinch(){
     clearTransMark(false);
     featSel=null; S.sel={kind:"clip",id:c.id};
     const mo=motionOf(c,at.local,at.dur);
-    pinchActive={kind:"preview",ids,d0:g.d,clip:c,
-      scale0:c.scale,x0:c.x,y0:c.y,mox:mo.ox,moy:mo.oy,
+    const kv0=kfValue("clip",c,"move",at.local);
+    pinchActive={kind:"preview",ids,d0:g.d,clip:c,local:at.local,
+      hasKf:!!(c.kfs&&c.kfs.move&&c.kfs.move.length),kfV:null,
+      scale0:kv0.scale,x0:kv0.x,y0:kv0.y,mox:mo.ox,moy:mo.oy,
       px0:((g.x-rect.left)/rect.width-.5)*100,
       py0:((g.y-rect.top)/rect.height-.5)*100,
       changed:false};
     capture(screen,ids);
     renderTimeline();             /* the white border lands on this clip */
-    showChip(Math.round(c.scale*100)+"%");
+    showChip(Math.round(kv0.scale*100)+"%");
   };
   const movePreview=()=>{
     const p=pinchActive, g=pinchGeom(pvPts,p.ids); if(!g)return;
     const c=p.clip; if(!S.clips.includes(c))return;
     const rect=screen.getBoundingClientRect();
     if(!rect.width||!rect.height)return;
-    c.scale=Math.round(clamp(p.scale0*g.d/p.d0,.3,3)*1000)/1000;
-    const k=c.scale/p.scale0;
+    /* keyframed clip: the fingers write into the diamond at the
+       playhead, making it on the spot if there is not one */
+    const dest=p.hasKf?(p.kfV||(p.kfV=kfEnsure("clip",c,"move",p.local).kf.v)):c;
+    dest.scale=Math.round(clamp(p.scale0*g.d/p.d0,.3,3)*1000)/1000;
+    const k=dest.scale/p.scale0;
     const px=((g.x-rect.left)/rect.width-.5)*100;
     const py=((g.y-rect.top)/rect.height-.5)*100;
     /* the spot under the fingers stays under the fingers: spreading
        zooms into that spot, and sliding both fingers carries the
        clip with them one for one. An animation's own offset is in
        the sums, so a clip mid-Ken Burns does not jump. */
-    c.x=Math.round(clamp(px-k*(p.px0-(p.x0+p.mox))-p.mox,-50,50)*10)/10;
-    c.y=Math.round(clamp(py-k*(p.py0-(p.y0+p.moy))-p.moy,-50,50)*10)/10;
-    p.changed=Math.abs(c.scale-p.scale0)>.001
-      ||Math.abs(c.x-p.x0)>.05||Math.abs(c.y-p.y0)>.05;
-    showChip(Math.round(c.scale*100)+"%");
+    dest.x=Math.round(clamp(px-k*(p.px0-(p.x0+p.mox))-p.mox,-50,50)*10)/10;
+    dest.y=Math.round(clamp(py-k*(p.py0-(p.y0+p.moy))-p.moy,-50,50)*10)/10;
+    p.changed=Math.abs(dest.scale-p.scale0)>.001
+      ||Math.abs(dest.x-p.x0)>.05||Math.abs(dest.y-p.y0)>.05;
+    showChip((p.hasKf?"◆ ":"")+Math.round(dest.scale*100)+"%");
   };
 
   const endPinch=()=>{
@@ -5606,32 +5836,42 @@ function initCanvasDrag(){
       if(S.sel||featSel){deselectAll();return}
       setPlaying(!S.playing); return;
     }
-    featSel=null;
+    featSel=null; kfMusic=false;
     S.sel={kind,id:item.id};
-    if(panelShowing())S.tool=kind==="text"?"text":"overlay";
+    if(panelShowing()&&S.tool!=="keyframes")S.tool=kind==="text"?"text":"overlay";
     renderTimeline();renderInspector();syncToolbar();
     let moved=false;
     const pid=e.pointerId, pEpoch=pinchCount;
-    const startItem={x:item.x,y:item.y};
+    const dragLocal=clamp(S.time-item.start,0,item.dur);
+    const kv0=kfValue(kind,item,"move",dragLocal);
+    const startItem={x:kv0.x,y:kv0.y};
+    const hasKf=!!(item.kfs&&item.kfs.move&&item.kfs.move.length);
+    let kfMade=null, dest=null;
     const frame=kind==="overlay"&&item._frame?item._frame:null;
     let pinchAborted=false;
     const abortPinch=()=>{ if(pinchAborted)return; pinchAborted=true;
-      item.x=startItem.x; item.y=startItem.y };
+      if(kfMade){const l=kfsOf(item,"move"); l.splice(l.indexOf(kfMade),1)}
+      else if(dest){dest.x=startItem.x; dest.y=startItem.y} };
     const move=ev=>{
       if(ev.pointerId!==pid)return;
       if(pinchCount!==pEpoch){abortPinch();return}
       moved=true;
+      if(!dest){
+        if(hasKf){const r=kfEnsure(kind,item,"move",dragLocal);
+          if(r.created)kfMade=r.kf; kfSelId=r.kf.id; dest=r.kf.v}
+        else dest=item;
+      }
       const dx=(ev.clientX-r.left)/r.width*CW-px, dy=(ev.clientY-r.top)/r.height*CH-py;
       if(frame){
         /* the finger moves on screen; the layer lives in its parent's
            box, which may be small, rotated or mid-animation */
         const cos=Math.cos(-frame.rot), sin=Math.sin(-frame.rot);
         const lx=(dx*cos-dy*sin)/frame.sx, ly=(dx*sin+dy*cos)/frame.sy;
-        item.x=clamp(startItem.x+lx/frame.cw*100,-30,130);
-        item.y=clamp(startItem.y+ly/frame.ch*100,-30,130);
+        dest.x=clamp(startItem.x+lx/frame.cw*100,-30,130);
+        dest.y=clamp(startItem.y+ly/frame.ch*100,-30,130);
       }else{
-        item.x=clamp(startItem.x+dx/CW*100,-10,110);
-        item.y=clamp(startItem.y+dy/CH*100,-5,105);
+        dest.x=clamp(startItem.x+dx/CW*100,-10,110);
+        dest.y=clamp(startItem.y+dy/CH*100,-5,105);
       }
     };
     const up=ev=>{
@@ -9080,7 +9320,504 @@ function featurePanel(){
   return nodes;
 }
 
+
+/* ---------- keyframes: the lane, the diamonds, the panel ---------- */
+function kfSelTarget(){
+  if(kfMusic&&S.music)return {kind:"music",item:S.music};
+  const c=selClip(); if(c)return {kind:"clip",item:c};
+  const tx=selText(); if(tx)return {kind:"text",item:tx};
+  const o=selOver(); if(o)return {kind:"overlay",item:o};
+  return null;
+}
+const kfResolve=(kind,id)=>kind==="music"?(S.music&&S.music.id===id?S.music:null)
+  :kind==="clip"?S.clips.find(o=>o.id===id)
+  :kind==="text"?S.texts.find(o=>o.id===id)
+  :S.overlays.find(o=>o.id===id);
+function kfOpen(kind,item,chan){
+  if(kind==="music")kfMusic=true;
+  else{kfMusic=false; if(item)S.sel={kind,id:item.id}}
+  if(chan)kfChannel=chan;
+  featSel=null;
+  setTool("keyframes"); renderTimeline();
+}
+/* little diamonds right on the block, so a keyframed clip, text,
+   layer or track can be spotted without picking it first */
+function kfMinis(kind,item,dur){
+  if(!item.kfs||!dur)return [];
+  const out=[], lift={move:2.5,vol:11,look:19.5};
+  ["move","vol","look"].forEach(chan=>{
+    (item.kfs[chan]||[]).forEach(k=>{
+      if(k.t<-0.01||k.t>dur+0.01)return;
+      out.push(h("span",{class:"kfmini","aria-hidden":"true",
+        style:{left:clamp(k.t/dur*100,0,100)+"%",
+          bottom:(kind==="clip"?lift[chan]:2.5)+"px",
+          color:KF_CHANS[chan].color}}));
+    });
+  });
+  return out;
+}
+/* the volume line itself, sampled from the diamonds — the duck is
+   a shape you can see, not a number you have to trust */
+function kfVolCanvas(kind,item,dur,hh,cls){
+  const cv=document.createElement("canvas");
+  cv.className=cls||"kfline";
+  const w=Math.max(40,Math.round(dur*S.pxPerSec));
+  cv.width=w; cv.height=hh;
+  const x=cv.getContext("2d"), max=kfVolMax(kind);
+  const yOf=v=>hh-3-clamp(v/max,0,1)*(hh-7);
+  const pts=[];
+  for(let i=0;i<=90;i++){
+    const t=dur*i/90;
+    pts.push([w*i/90,yOf(kfValue(kind,item,"vol",t).vol)]);
+  }
+  x.beginPath(); pts.forEach(([px,py],i)=>i?x.lineTo(px,py):x.moveTo(px,py));
+  x.lineTo(w,hh); x.lineTo(0,hh); x.closePath();
+  x.fillStyle="rgba(46,230,107,.16)"; x.fill();
+  x.beginPath(); pts.forEach(([px,py],i)=>i?x.lineTo(px,py):x.moveTo(px,py));
+  x.strokeStyle="#2ee66b"; x.lineWidth=1.8; x.lineJoin="round"; x.stroke();
+  return cv;
+}
+/* one diamond: tap it to edit it, drag it to move its second, and a
+   volume diamond also drags up and down to set the level */
+function kfPointer(ev,kind,item,chan,kf){
+  ev.preventDefault(); ev.stopPropagation();
+  ensureAudio(); setPlaying(false);
+  if(kind==="music")kfMusic=true;
+  else{kfMusic=false; S.sel={kind,id:item.id}}
+  featSel=null; kfChannel=chan; kfSelId=kf.id;
+  const dur=kfDur(kind,item), start=kfStart(kind,item);
+  const x0=ev.clientX, y0=ev.clientY, t0=kf.t;
+  const vol0=chan==="vol"?kf.v.vol:0;
+  const pid=ev.pointerId, pEpoch=pinchCount;
+  let moved=false, pinchAborted=false;
+  const abortPinch=()=>{ if(pinchAborted)return; pinchAborted=true;
+    kf.t=t0; if(chan==="vol")kf.v.vol=vol0; renderTimeline() };
+  function onMove(mv){
+    if(mv.pointerId!==pid)return;
+    if(pinchCount!==pEpoch){abortPinch();return}
+    if(Math.hypot(mv.clientX-x0,mv.clientY-y0)>5)moved=true; else return;
+    kf.t=Math.round(clamp(t0+(mv.clientX-x0)/S.pxPerSec,0,dur)*100)/100;
+    if(chan==="vol")
+      kf.v.vol=Math.round(clamp(vol0-(mv.clientY-y0)/26*kfVolMax(kind),0,kfVolMax(kind))*100)/100;
+    S.time=clamp(start+kf.t,0,totalDur());   /* the preview rides the diamond */
+    renderTimeline();
+  }
+  function onUp(up){
+    if(up.pointerId!==pid)return;
+    window.removeEventListener("pointermove",onMove);
+    window.removeEventListener("pointerup",onUp);
+    window.removeEventListener("pointercancel",onUp);
+    if(pinchCount!==pEpoch){abortPinch();return}
+    kfSort(kfsOf(item,chan));
+    if(moved){commit(); refresh();
+      toast("◆ "+KF_CHANS[chan].word+" keyframe at "+fmtS(kf.t)+
+        (chan==="vol"?" · "+Math.round(kf.v.vol*100)+"%":""))}
+    else{ seek(start+kf.t); setTool("keyframes"); renderTimeline() }
+  }
+  window.addEventListener("pointermove",onMove);
+  window.addEventListener("pointerup",onUp);
+  window.addEventListener("pointercancel",onUp);
+}
+/* the keyframe lane under the bars: the picked item's diamonds, a
+   row per kind, big enough for a thumb. It only shows while the
+   Keyframes tool is open or the picked thing actually has diamonds,
+   so the normal timeline stays the normal timeline. */
+function renderKfLane(){
+  let lane=$("#trackKeys");
+  if(!lane){
+    lane=h("div",{class:"track",id:"trackKeys",
+      "aria-label":"Keyframe diamonds — drag a diamond to move it, tap it to edit it"});
+    $("#tlInner").insertBefore(lane,$("#trackAudio"));
+  }
+  lane.innerHTML="";
+  const t=S.tool==="keyframes"?kfTarget():kfSelTarget();
+  if(!S.clips.length||!t||(S.tool!=="keyframes"&&!kfCount(t.item))){
+    lane.style.display="none"; return;
+  }
+  const {kind,item}=t, dur=kfDur(kind,item), start=kfStart(kind,item);
+  const chans=kfChannelsFor(kind,item).filter(c=>
+    (S.tool==="keyframes"&&c===kfChannel)||(item.kfs&&item.kfs[c]&&item.kfs[c].length));
+  if(!chans.length){lane.style.display="none";return}
+  lane.style.display="";
+  lane.style.height=(chans.length*32+6)+"px";
+  lane.onpointerdown=e=>{ if(e.target===lane)deselectAll() };
+  const local=kfLocalNow(kind,item);
+  chans.forEach((chan,row)=>{
+    const top=row*32+4;
+    const span=h("div",{class:"kfspan",
+      style:{left:(start*S.pxPerSec)+"px",width:Math.max(20,dur*S.pxPerSec-2)+"px",
+        top:top+"px",borderColor:KF_CHANS[chan].color+"44"},
+      title:KF_CHANS[chan].word+" keyframes — "+kfName(kind,item)+". Tap to put the playhead here"});
+    if(chan==="vol")span.append(kfVolCanvas(kind,item,dur,24));
+    if(dur*S.pxPerSec>92)
+      span.append(h("span",{class:"kflab",
+        text:"◆ "+KF_CHANS[chan].word+(row===0?" · "+kfName(kind,item):"")}));
+    span.addEventListener("pointerdown",e=>{
+      if(e.target.closest&&e.target.closest(".kfdia"))return;
+      e.stopPropagation(); setPlaying(false);
+      kfChannel=chan;
+      seek((e.clientX-$("#tlInner").getBoundingClientRect().left)/S.pxPerSec);
+      renderTimeline(); if(S.tool==="keyframes")renderInspector();
+    });
+    lane.append(span);
+    ((item.kfs&&item.kfs[chan])||[]).forEach(kf=>{
+      if(kf.t<-0.01||kf.t>dur+0.01)return;
+      const on=Math.abs(kf.t-local)<=.045;
+      const y=chan==="vol"
+        ?top+24-3-clamp((kf.v.vol||0)/kfVolMax(kind),0,1)*17
+        :top+12;
+      const b=h("button",{class:"kfdia"+(on||kf.id===kfSelId?" sel":""),
+        "data-kf-chan":chan,"data-kf-id":kf.id,
+        style:{left:Math.max(10,(start+kf.t)*S.pxPerSec)+"px",top:y+"px",color:KF_CHANS[chan].color},
+        title:KF_CHANS[chan].word+" keyframe at "+fmtS(kf.t)+
+          " — drag to move it"+(chan==="vol"?", up and down for the level":"")+", tap to edit",
+        "aria-label":KF_CHANS[chan].word+" keyframe at "+fmtS(kf.t)+" of "+kfName(kind,item)},
+        h("i"));
+      b.addEventListener("pointerdown",e=>kfPointer(e,kind,item,chan,kf));
+      lane.append(b);
+    });
+  });
+}
+function kfFields(kind,chan){
+  if(chan==="vol")return [
+    {f:"vol",label:kind==="music"?"Music volume here":kind==="clip"?"Clip sound here":"Layer volume here",
+     min:0,max:kfVolMax(kind)*100,step:1,mult:100,fmt:pct}];
+  if(chan==="look")return [
+    {f:"filter",label:"Filter strength",min:0,max:150,step:1,mult:1,fmt:pct},
+    {f:"adjust",label:"Adjust strength",min:0,max:150,step:1,mult:1,fmt:pct},
+    {f:"fx",label:"Effect strength",min:0,max:150,step:1,mult:1,fmt:pct}];
+  if(kind==="clip")return [
+    {f:"scale",label:"Zoom",min:30,max:300,step:1,mult:100,fmt:pct},
+    {f:"x",label:"Move left / right",min:-50,max:50,step:1,mult:1,fmt:signed},
+    {f:"y",label:"Move up / down",min:-50,max:50,step:1,mult:1,fmt:signed},
+    {f:"rot",label:"Rotate",min:-180,max:180,step:1,mult:1,fmt:v=>Math.round(v)+"°"},
+    {f:"opacity",label:"Opacity",min:0,max:100,step:1,mult:100,fmt:pct}];
+  if(kind==="overlay")return [
+    {f:"scale",label:"Size",min:5,max:170,step:1,mult:1,fmt:pct},
+    {f:"x",label:"Move left / right",min:-20,max:120,step:1,mult:1,fmt:v=>signed(v-50)},
+    {f:"y",label:"Move up / down",min:-20,max:120,step:1,mult:1,fmt:v=>signed(v-50)},
+    {f:"rot",label:"Rotate",min:-180,max:180,step:1,mult:1,fmt:v=>Math.round(v)+"°"},
+    {f:"opacity",label:"Opacity",min:0,max:100,step:1,mult:100,fmt:pct}];
+  return [
+    {f:"scale",label:"Text size",min:30,max:300,step:1,mult:100,fmt:pct},
+    {f:"x",label:"Move left / right",min:-10,max:110,step:1,mult:1,fmt:v=>signed(v-50)},
+    {f:"y",label:"Move up / down",min:-5,max:105,step:1,mult:1,fmt:v=>signed(v-50)},
+    {f:"rot",label:"Rotate",min:-180,max:180,step:1,mult:1,fmt:v=>Math.round(v)+"°"},
+    {f:"opacity",label:"Opacity",min:0,max:100,step:1,mult:100,fmt:pct}];
+}
+/* a slider that writes into the diamond at the playhead — making
+   that diamond on the spot if there is not one, which is the whole
+   trick: pin a ◆, move the playhead, change the slider, done */
+function kfSlider(kind,item,chan,cfg){
+  const local=clamp(kfLocalNow(kind,item),0,kfDur(kind,item));
+  const val=kfValue(kind,item,chan,local)[cfg.f]*cfg.mult;
+  const out=h("output",{text:cfg.fmt(val)});
+  const inp=h("input",{type:"range",min:cfg.min,max:cfg.max,step:cfg.step,
+    value:clamp(val,cfg.min,cfg.max),"aria-label":cfg.label+" keyframe",
+    "data-kf-field":cfg.f});
+  const fill=()=>inp.style.setProperty("--fill",((inp.value-cfg.min)/(cfg.max-cfg.min)*100)+"%");
+  fill();
+  inp.addEventListener("input",()=>{
+    fill(); out.textContent=cfg.fmt(+inp.value);
+    if(kfUI)kfUI.busy=true;
+    const dur=kfDur(kind,item), at=clamp(kfLocalNow(kind,item),0,dur);
+    const list=kfsOf(item,chan);
+    let pinned=false;
+    if(!list.length&&at>.08){kfEnsure(kind,item,chan,0); pinned=true}
+    const r=kfEnsure(kind,item,chan,at);
+    kfSelId=r.kf.id;
+    r.kf.v[cfg.f]=+inp.value/cfg.mult;
+    if(pinned&&kfUI&&!kfUI.toldStart){kfUI.toldStart=true;
+      toast("◆ pinned at the start as well, so it travels from there to here")}
+    if(r.created||pinned)renderTimeline();
+  });
+  inp.addEventListener("change",()=>{
+    if(kfUI)kfUI.busy=false;
+    commit(); refresh();
+  });
+  if(kfUI)kfUI.sliders.push({cfg,inp,out});
+  return h("div",{class:"ctl"},h("div",{class:"lab"},h("span",{text:cfg.label}),out),inp);
+}
+/* the panel follows the playhead: scrub the ruler and the sliders
+   show what the diamonds say at that second */
+function syncKfLive(){
+  if(!kfUI||S.tool!=="keyframes"||kfUI.busy)return;
+  const {kind,chan}=kfUI, item=kfResolve(kind,kfUI.itemId);
+  if(!item||!document.body.contains(kfUI.status))return;
+  const dur=kfDur(kind,item), local=kfLocalNow(kind,item);
+  const at=clamp(local,0,dur);
+  const list=((item.kfs&&item.kfs[chan])||[]).slice().sort((a,b)=>a.t-b.t);
+  const here=kfAt(list,at), outside=local<-0.01||local>dur+0.01;
+  kfUI.status.classList.toggle("on",!!here&&!outside);
+  kfUI.statusTxt.textContent=outside
+    ?"Playhead is outside "+kfName(kind,item)+" — tap its lane, or the button below"
+    :(list.length?list.length+" ◆ · ":"No diamonds yet · ")+
+      "playhead "+fmtS(at)+" of "+fmtS(dur)+
+      (here?" · on a keyframe ✓":list.length?" · between diamonds":"");
+  if(kfUI.addBtn){
+    kfUI.addBtn.disabled=!!here||outside;
+    kfUI.addBtn.lastChild.textContent=here?"◆ Keyframe here ✓":"◆ Add keyframe here";
+  }
+  if(kfUI.delBtn)kfUI.delBtn.disabled=!here||outside;
+  if(kfUI.prevBtn)kfUI.prevBtn.disabled=!list.some(k=>k.t<at-.05);
+  if(kfUI.nextBtn)kfUI.nextBtn.disabled=!list.some(k=>k.t>at+.05);
+  if(kfUI.scrub&&document.activeElement!==kfUI.scrub.inp){
+    kfUI.scrub.inp.value=at;
+    kfUI.scrub.inp.style.setProperty("--fill",(at/dur*100)+"%");
+    kfUI.scrub.out.textContent=fmtS(at);
+  }
+  const v=kfValue(kind,item,chan,at);
+  kfUI.sliders.forEach(({cfg,inp,out})=>{
+    if(document.activeElement===inp)return;
+    const val=clamp(v[cfg.f]*cfg.mult,cfg.min,cfg.max);
+    if(Math.abs(+inp.value-val)>.01)inp.value=val;
+    inp.style.setProperty("--fill",((inp.value-cfg.min)/(cfg.max-cfg.min)*100)+"%");
+    out.textContent=cfg.fmt(v[cfg.f]*cfg.mult);
+  });
+  const seg=here||list.filter(k=>k.t<at).pop()||list[0];
+  kfUI.easeBtns.forEach(b=>b.classList.toggle("on",
+    !!seg&&(seg.ease||"smooth")===b.dataset.ease));
+}
+function kfRecipes(kind,item,chan){
+  const dur=kfDur(kind,item), base=kfBase(kind,item,chan);
+  const set=pts=>()=>{
+    item.kfs=item.kfs||{};
+    item.kfs[chan]=kfSort(pts.map(([t,v,ease])=>
+      ({id:uid(),t:Math.round(clamp(t,0,dur)*100)/100,ease:ease||"smooth",
+        v:Object.assign({},base,v)})));
+    commit(); refresh();
+    seek(kfStart(kind,item)); setPlaying(true);
+  };
+  const r2=v=>Math.round(v*100)/100;
+  if(chan==="move"){
+    const cap=kind==="clip"?3:kind==="overlay"?170:2.6;
+    const big=r2(Math.min(cap,base.scale*1.5));
+    const pan=kind==="clip"
+      ?[[0,{scale:r2(Math.max(base.scale,1.3)),x:-16}],[dur,{scale:r2(Math.max(base.scale,1.3)),x:16}]]
+      :[[0,{x:28}],[dur,{x:72}]];
+    const rise=kind==="clip"
+      ?[[0,{y:clamp(base.y+12,-50,50)}],[dur,{y:clamp(base.y-5,-50,50)}]]
+      :[[0,{y:clamp(base.y+16,-5,120),opacity:0}],
+        [Math.min(.7,dur*.35),{}],[dur,{}]];
+    return [
+      ["Slow zoom in","◆ start, ◆ closer at the end — the documentary push",
+        set([[0,{}],[dur,{scale:big}]])],
+      ["Start close, pull back","Opens tight on the subject, reveals the room",
+        set([[0,{scale:big}],[dur,{}]])],
+      ["Pan across","Travels left to right for the whole "+(kind==="clip"?"clip":"time"),set(pan)],
+      [kind==="clip"?"Drift up":"Rise and fade in",
+        kind==="clip"?"A slow rise, like a camera on a slider":"Floats up into place and stays",
+        set(rise)]];
+  }
+  if(chan==="vol"){
+    const normal=base.vol>0.03?base.vol:.85, low=r2(normal*.16);
+    return [
+      ["Duck under a voice here","Dips to "+Math.round(low*100)+"% at the playhead for about 2 seconds, then back up",
+        ()=>{ const at=clamp(kfLocalNow(kind,item),0,kfDur(kind,item));
+          [[at-.35,normal],[at,low],[at+1.6,low],[at+2.05,normal]].forEach(([t,v])=>{
+            if(t<-0.01||t>dur+0.01)return;
+            kfEnsure(kind,item,"vol",clamp(t,0,dur)).kf.v.vol=v;
+          });
+          commit(); refresh();
+          seek(Math.max(0,kfStart(kind,item)+at-.6)); setPlaying(true);
+          toast("◆ ducked — drag the green diamonds to fit the words exactly");
+        }],
+      ["Rise up","Starts silent and swells in",set([[0,{vol:0}],[Math.min(1.4,dur/2),{vol:normal}],[dur,{vol:normal}]])],
+      ["Quiet, then full at the end","Holds back, then lets it land",
+        set([[0,{vol:r2(normal*.35)}],[dur*.72,{vol:r2(normal*.35)}],[dur,{vol:normal}]])]];
+  }
+  return [
+    ["Effect build-up","The AE effect grows from nothing to full",
+      set([[0,{fx:0}],[dur,{fx:100}]])],
+    ["Look melts in","Filter and adjust fade in instead of snapping on",
+      set([[0,{filter:0,adjust:0}],[Math.min(1.2,dur/2),{filter:100,adjust:100}],[dur,{filter:100,adjust:100}]])],
+    ["Punch, then settle","Look and effect hit hard near the end, then ease off",
+      set([[0,{}],[dur*.68,{filter:150,adjust:140,fx:135}],[dur,{}]])]];
+}
+function kfPanel(){
+  if(!S.clips.length)return noClip("put keyframe diamonds on it");
+  const t=kfTarget(); if(!t)return noClip("put keyframe diamonds on it");
+  const {kind,item}=t;
+  const chans=kfChannelsFor(kind,item);
+  if(!chans.includes(kfChannel))kfChannel=chans[0];
+  const chan=kfChannel, dur=kfDur(kind,item), start=kfStart(kind,item);
+  const local=kfLocalNow(kind,item), at=clamp(local,0,dur);
+  const outside=local<-0.01||local>dur+0.01;
+  const list=kfsOf(item,chan).slice().sort((a,b)=>a.t-b.t);
+  const media=kind==="clip"?MEDIA.get(item.mediaId):null;
+  const silentClip=chan==="vol"&&kind==="clip"&&(!media||media.kind!=="video");
+
+  /* whose diamonds: one tap each, with their counts on them */
+  const atTime=(arr,get)=>arr.find(o=>S.time>=get(o)[0]&&S.time<=get(o)[0]+get(o)[1])||arr[0];
+  const pickers=[
+    ["clip","Clip",S.clips.length,()=>selClip()||(clipAt(S.time)||{}).clip||S.clips[0]],
+    ["text","Text",S.texts.length,()=>selText()||atTime(S.texts,o=>[o.start,o.dur])],
+    ["overlay","Overlay",S.overlays.length,()=>selOver()||atTime(S.overlays,o=>[o.start,o.dur])],
+    ["music","Music",S.music?1:0,()=>S.music]
+  ].filter(p=>p[2]>0);
+  const picker=h("div",{class:"seg",style:{marginBottom:"10px"}},pickers.map(([k,label,n,get])=>
+    h("button",{class:kind===k?"on":"",onclick:()=>{
+      const it=get(); if(!it)return;
+      if(k==="music"){kfMusic=true; kfChannel="vol"}
+      else{kfMusic=false; S.sel={kind:k,id:it.id};
+        if(!kfChannelsFor(k,it).includes(kfChannel))kfChannel="move";
+        const l=kfLocalNow(k,it);
+        if(l<0||l>kfDur(k,it))seek(kfStart(k,it)+Math.min(.2,kfDur(k,it)/2));
+      }
+      featSel=null; refresh();
+    }},label+(k!=="music"&&n>1?"":"")+
+      ((k==="music"?kfCount(S.music):0)||(kind===k?kfCount(item):0)
+        ?"  ◆"+(k==="music"?kfCount(S.music):kfCount(item)):""))));
+
+  const chanSeg=chans.length>1?h("div",{class:"seg",style:{marginBottom:"12px"}},
+    chans.map(c=>h("button",{class:c===chan?"on":"",
+      onclick:()=>{kfChannel=c; refresh()}},
+      (c==="move"?"◆ Movement":c==="vol"?(kind==="music"?"◆ Music volume":"◆ Sound"):"◆ Look")+
+      ((item.kfs[c]||[]).length?" "+item.kfs[c].length:"")))):null;
+
+  kfUI={kind,itemId:item.id,chan,sliders:[],easeBtns:[],busy:false,toldStart:false};
+  const statusTxt=h("span");
+  const status=h("div",{class:"kfstatus"},h("span",{class:"dia"}),statusTxt);
+  kfUI.status=status; kfUI.statusTxt=statusTxt;
+
+  const jump=dir=>{
+    const l=kfsOf(item,chan).slice().sort((a,b)=>a.t-b.t);
+    const now=clamp(kfLocalNow(kind,item),0,dur);
+    const k=dir<0?l.filter(o=>o.t<now-.05).pop():l.find(o=>o.t>now+.05);
+    if(k){kfSelId=k.id; setPlaying(false); seek(start+k.t); renderTimeline(); syncKfLive()}
+  };
+  const prevBtn=h("button",{class:"btn",title:"Previous keyframe",
+    "aria-label":"Previous keyframe",html:icon("left",16),onclick:()=>jump(-1)},"◆");
+  const nextBtn=h("button",{class:"btn",title:"Next keyframe",
+    "aria-label":"Next keyframe",onclick:()=>jump(1)},"◆",h("span",{html:icon("right",16)}));
+  const addBtn=h("button",{class:"btn primary kfadd",id:"kfAddBtn",onclick:()=>{
+      const r=kfEnsure(kind,item,chan,clamp(kfLocalNow(kind,item),0,dur));
+      kfSelId=r.kf.id; commit(); refresh();
+      toast(kfsOf(item,chan).length===1
+        ?"◆ pinned at "+fmtS(r.kf.t)+" — now move the playhead and change a slider"
+        :"◆ keyframe at "+fmtS(r.kf.t));
+    }},h("span",{text:"◆ Add keyframe here"}));
+  const delBtn=h("button",{class:"btn danger",title:"Delete the keyframe at the playhead",
+    "aria-label":"Delete keyframe at the playhead",html:icon("trash",16),onclick:()=>{
+      const l=kfsOf(item,chan), k=kfAt(l,clamp(kfLocalNow(kind,item),0,dur));
+      if(!k)return;
+      l.splice(l.indexOf(k),1); kfSelId=null; commit(); refresh();
+      toast("◆ removed — Undo brings it back");
+    }});
+  kfUI.prevBtn=prevBtn; kfUI.nextBtn=nextBtn; kfUI.addBtn=addBtn; kfUI.delBtn=delBtn;
+
+  const easeSeg=h("div",{class:"seg"},
+    [["smooth","Smooth"],["linear","Linear"],["hold","Hold"]].map(([v,label])=>{
+      const b=h("button",{text:label,"data-ease":v,onclick:()=>{
+        const l=kfsOf(item,chan).slice().sort((a,b2)=>a.t-b2.t);
+        const now=clamp(kfLocalNow(kind,item),0,dur);
+        const k=kfAt(l,now)||l.filter(o=>o.t<now).pop()||l[0];
+        if(!k){toast("Add a ◆ first, then choose how it travels");return}
+        k.ease=v; kfSelId=k.id; commit(); refresh();
+      }});
+      kfUI.easeBtns.push(b); return b;
+    }));
+
+  const steps=h("p",{class:"kfsteps",html:chan==="vol"
+    ?"<b>1.</b> Put the playhead where the level should change and tap <b>◆ Add keyframe here</b>. <b>2.</b> Move the playhead and pull <b>volume</b> — a new diamond appears by itself. <b>3.</b> Drag the <b>green diamonds</b> in the lane: sideways for the second, up and down for the level. Fades still work on top."
+    :chan==="look"
+    ?"<b>1.</b> Tap <b>◆ Add keyframe here</b>. <b>2.</b> Move the playhead and change <b>filter, adjust or effect strength</b> — the look ramps between diamonds instead of snapping. It drives the coloured bars under this clip."
+    :"<b>1.</b> Tap <b>◆ Add keyframe here</b> to pin how it looks now. <b>2.</b> Move the playhead, then change <b>zoom, place, rotation or opacity</b> — or pinch and drag the preview — and the next diamond appears by itself. <b>3.</b> Drag diamonds in the lane to retime them. Preset animations still ride on top."});
+
+  /* on a phone the panel covers the timeline, so the playhead
+     lives in here too: drag to the second, pin a diamond, drag
+     again, change a slider — never leave the tool */
+  const scrubOut=h("output",{text:fmtS(at)});
+  const scrubInp=h("input",{type:"range",min:0,max:dur,step:.05,value:at,
+    "aria-label":"Playhead in "+kfName(kind,item),"data-kf-scrub":"1"});
+  scrubInp.style.setProperty("--fill",(at/dur*100)+"%");
+  scrubInp.addEventListener("input",()=>{
+    setPlaying(false);
+    scrubInp.style.setProperty("--fill",(+scrubInp.value/dur*100)+"%");
+    scrubOut.textContent=fmtS(+scrubInp.value);
+    seek(start+ +scrubInp.value);
+  });
+  scrubInp.addEventListener("change",()=>renderTimeline());
+  kfUI.scrub={inp:scrubInp,out:scrubOut};
+  const scrub=h("div",{class:"ctl",style:{marginBottom:"6px"}},
+    h("div",{class:"lab"},h("span",{text:"Playhead — drag to the second"}),scrubOut),scrubInp);
+
+  const out=[
+    h("div",{style:{display:"flex",alignItems:"baseline",gap:"8px",marginBottom:"10px",minWidth:"0"}},
+      h("span",{style:{color:"#12dcb4",fontSize:"16px",fontWeight:"800"},text:"◆"}),
+      h("b",{style:{fontSize:"15px",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"},
+        text:kfName(kind,item)}),
+      h("small",{style:{color:"var(--dim)",fontWeight:"700",whiteSpace:"nowrap"},
+        text:fmtS(dur)+(kfCount(item)?" · "+kfCount(item)+" ◆":"")+
+          (kind==="overlay"&&overDepth(item)?" · inside "+layerName(overAncestors(item).pop()):"")})),
+    picker, chanSeg, scrub, status,
+    outside?h("button",{class:"btn primary wide",style:{minHeight:"48px",marginBottom:"10px"},
+      onclick:()=>{seek(start+Math.min(.2,dur/2)); refresh()}},
+      "Bring the playhead to "+kfName(kind,item)):null
+  ];
+  if(silentClip){
+    out.push(sec("Clip sound",
+      h("p",{class:"hint",style:{marginBottom:"12px"},html:"This clip has <b>no sound of its own</b> ("+
+        (media&&media.kind==="image"?"it is a photo":"practice / design footage")+
+        "), so there is nothing here to ride. A real video clip gets its own volume diamonds — and the <b>music</b> can be ducked right now."}),
+      S.music?h("button",{class:"btn primary wide",style:{minHeight:"50px"},html:icon("music",17),
+        onclick:()=>kfOpen("music",S.music,"vol")},"◆ Music volume — duck it under a voice")
+      :h("button",{class:"btn primary wide",style:{minHeight:"50px"},html:icon("music",17),
+        onclick:()=>setTool("audio")},"Add music first")));
+    requestAnimationFrame(syncKfLive);
+    return out;
+  }
+  out.push(
+    h("div",{class:"kfrow"},prevBtn,addBtn,nextBtn,delBtn),
+    list.length?null:steps,   /* the lesson leaves once a diamond exists */
+    sec(chan==="move"?"How it looks at the playhead"
+        :chan==="vol"?"How loud at the playhead":"How strong at the playhead",
+      kfFields(kind,chan).map(cfg=>kfSlider(kind,item,chan,cfg)),
+      chan==="look"&&!filtsOf(item).length&&!adjsOf(item).length&&!fxsOf(item).length
+        ?h("div",null,
+          h("p",{class:"hint",style:{margin:"4px 0 10px"},html:"This clip has <b>no filter, adjust or effect bar yet</b>, so the diamonds have nothing to drive. Add one, then come back — the diamonds you place now still count."}),
+          h("div",{class:"row"},
+            h("button",{class:"btn",style:{minHeight:"46px",justifyContent:"center"},
+              html:icon("sparkles",15),onclick:()=>setTool("filters")},"Filters"),
+            h("button",{class:"btn",style:{minHeight:"46px",justifyContent:"center"},
+              html:icon("wand",15),onclick:()=>openEffects("clip")},"Effects"),
+            h("button",{class:"btn",style:{minHeight:"46px",justifyContent:"center"},
+              html:icon("sliders2",15),onclick:()=>setTool("adjust")},"Adjust")))
+        :null,
+      chan==="move"&&kind==="clip"
+        ?h("p",{class:"hint",html:"<b>Pinch the preview</b> with two fingers and it writes into the diamond at the playhead. Crop, masks, transitions and preset animations all stay on top."})
+        :chan==="move"
+        ?h("p",{class:"hint",html:"<b>Drag it on the preview</b> and the move lands in the diamond at the playhead."})
+        :null),
+    sec("How it travels to the next ◆",easeSeg,
+      h("p",{class:"hint",style:{marginTop:"8px"},html:"<b>Smooth</b> eases in and out — the pro default. <b>Linear</b> is one steady speed. <b>Hold</b> stays put, then jumps at the next diamond."})),
+    list.length?sec("Diamonds on "+kfName(kind,item),
+      h("div",{class:"kfchips"},list.map(k=>
+        h("button",{class:"kfchip"+(Math.abs(k.t-at)<=.045?" on":""),
+          onclick:()=>{kfSelId=k.id; setPlaying(false); seek(start+k.t); refresh()}},
+          h("i",{style:{color:KF_CHANS[chan].color}}),fmtS(k.t)+(chan==="vol"?" · "+Math.round((k.v.vol||0)*100)+"%":"")+
+            ((k.ease||"smooth")!=="smooth"?" · "+k.ease:"")))),
+      h("p",{class:"hint",style:{marginTop:"9px"},html:"Tap a diamond to jump to it. In the lane under the timeline you can <b>drag diamonds</b> to retime them. Split and duplicate keep them; undo works."})):null,
+    sec("One tap, then make it yours",
+      kfRecipes(kind,item,chan).map(([label,sub,fn])=>
+        h("button",{class:"listitem",onclick:fn},
+          h("span",{class:"ic",style:{color:KF_CHANS[chan].color},text:"◆"}),
+          h("span",null,h("b",{text:label}),h("small",{text:sub})),
+          h("span",{class:"go",html:icon("play2",17)}))),
+      h("p",{class:"hint",style:{marginTop:"8px"},text:chan==="vol"
+        ?"Duck adds its diamonds around the playhead and keeps the rest. The others replace this row of diamonds — Undo brings yours back."
+        :"These replace this row of diamonds so you can see the move, then drag and retime them. Undo brings yours back."})),
+    list.length?h("button",{class:"btn danger wide",style:{minHeight:"48px"},html:icon("trash",15),
+      onclick:()=>{item.kfs[chan]=[]; kfSelId=null; commit(); refresh();
+        toast(KF_CHANS[chan].word+" keyframes removed — Undo brings them back")}},
+      "Remove all "+KF_CHANS[chan].word.toLowerCase()+" keyframes"):null
+  );
+  requestAnimationFrame(syncKfLive);
+  return out;
+}
+
 const PANELS={
+keyframes(){return kfPanel()},
 feature(){return featurePanel()},
 intro(){return designPanel()},
 add(){
@@ -9106,6 +9843,7 @@ add(){
       item("scissors","Split and duplicate","The green buttons right above the timeline — always there",()=>setTool("edit")),
       item("transition","Transitions",TRANSITIONS.length+" options, every one animated so you can see it move",openTransitions),
       item("animate","Animation",MOTIONS.length+" clip animations + "+TEXT_ANIMS.length+" text ones — stack several on one clip, each with its own timing",()=>setTool("animate")),
+      item("keyframe","Keyframes ◆ — your own moves","Pin a diamond, move the playhead, change zoom, place, volume or look. Duck music under a voice, slow push-ins, effect build-ups",needClip(()=>{const t=kfSelTarget()||kfTarget(); if(t)kfOpen(t.kind,t.item,t.kind==="music"?"vol":"move")})),
       item("wand","Effects — AE style",(AE_EFFECTS.length-1)+" clip effects, stackable as bars: laser scan, portal, matrix, shatter, fireworks, money rain, ASCII, glow, glitch",()=>openEffects("clip")),
       item("clapper","Make an intro or outro","In Intro — templates that really move, plus a blank design maker with shapes, text, buttons and timing bars",()=>setTool("intro")),
       item("zap","Text & layer effects","Neon, gold, chrome, 3D and shine for text; glow, sparks and sweep inside an overlay",()=>openEffects("clip")),
@@ -9175,13 +9913,18 @@ edit(){
       slider("Move left / right",c.x,-50,50,1,signed,v=>c.x=v),
       slider("Move up / down",c.y,-50,50,1,signed,v=>c.y=v),
       slider("Rotate",c.rot,-180,180,1,v=>Math.round(v)+"°",v=>c.rot=v),
-      slider("Opacity",c.opacity*100,5,100,1,pct,v=>c.opacity=v/100)),
+      slider("Opacity",c.opacity*100,5,100,1,pct,v=>c.opacity=v/100),
+      c.kfs&&c.kfs.move&&c.kfs.move.length
+        ?h("p",{class:"hint",style:{marginTop:"8px"},html:"<b>◆ "+c.kfs.move.length+" movement keyframes</b> are driving zoom and place on this clip, so these sliders are only the starting point. Edit the diamonds in <b>Keyframes</b>."})
+        :null),
     sec("Make it move",
       h("div",{class:"row"},
         h("button",{class:"btn",style:{minHeight:"46px",justifyContent:"center"},html:icon("transition",17),
           onclick:openTransitions},"Transition"),
         h("button",{class:"btn",style:{minHeight:"46px",justifyContent:"center"},html:icon("animate",17),
-          onclick:()=>setTool("animate")},"Animate")),
+          onclick:()=>setTool("animate")},"Animate"),
+        h("button",{class:"btn",style:{minHeight:"46px",justifyContent:"center",borderColor:"rgba(18,220,180,.5)",color:"#5fe8c8"},
+          html:icon("keyframe",17),onclick:()=>kfOpen("clip",c,"move")},"◆ Keyframes")),
       h("p",{class:"hint",style:{marginTop:"8px"},text:S.clips.length>1?
         "Or tap the join between two videos on the timeline and wait a couple of seconds — a Transition button appears right there. Drag straight away instead and the clip just moves, nothing gets in the way.":
         "Split this clip or add a second one, then tap the join between them and wait a couple of seconds for the Transition button."})),
@@ -9611,7 +10354,7 @@ speed(){
       c.reversed?h("button",{class:"btn wide",html:icon("play2",17),onclick:()=>{seek(clipStarts()[S.clips.indexOf(c)]);setPlaying(true)}},"Preview the reverse"):null),
     sec("One-tap tricks",
       h("button",{class:"listitem",onclick:()=>{
-          const b=JSON.parse(JSON.stringify(c));b.id=uid();b.reversed=!c.reversed;b.trans="none";
+          const b=kfReid(JSON.parse(JSON.stringify(c)));b.id=uid();b.reversed=!c.reversed;b.trans="none";
           S.clips.splice(S.clips.indexOf(c)+1,0,b);elFor(b);commit();refresh();
           toast("Boomerang added — forward, then backwards");
         }},
@@ -9983,7 +10726,7 @@ text(){
       h("div",{style:{height:"8px"}}),
       h("div",{class:"row"},
         h("button",{class:"btn",html:icon("copy",15),onclick:()=>{
-          const b=JSON.parse(JSON.stringify(tx));b.id=uid();b.start=clamp(tx.start+tx.dur,0,Math.max(0,totalDur()-.5));
+          const b=kfReid(JSON.parse(JSON.stringify(tx)));b.id=uid();b.start=clamp(tx.start+tx.dur,0,Math.max(0,totalDur()-.5));
           S.texts.push(b);S.sel={kind:"text",id:b.id};commit();refresh();
         }},"Duplicate"),
         h("button",{class:"btn danger",html:icon("trash",15),onclick:deleteSelected},"Delete"))),
@@ -10179,6 +10922,9 @@ audio(){
         slider("Fade in",S.music.fadeIn,0,4,.1,v=>fmtS(v),v=>S.music.fadeIn=v),
         slider("Fade out",S.music.fadeOut,0,4,.1,v=>fmtS(v),v=>S.music.fadeOut=v),
         switchRow("Loop to fit the video","Repeats the track until the end",S.music.loop,v=>S.music.loop=v),
+        h("button",{class:"btn primary wide",style:{minHeight:"50px",marginBottom:"9px"},html:icon("keyframe",17),
+          onclick:()=>kfOpen("music",S.music,"vol")},
+          "◆ Volume keyframes — duck it under a voice"+(kfCount(S.music)?"  ✓ "+kfCount(S.music):"")),
         h("button",{class:"btn danger wide",style:{minHeight:"46px"},html:icon("trash",15),
           onclick:removeMusic},"Remove this audio"),
         h("p",{class:"hint",style:{marginTop:"8px"},text:"Removing takes it off your video and out of these options. It only comes back if you upload it again."}));
@@ -10238,6 +10984,8 @@ audio(){
     c&&clipMedia&&clipMedia.kind==="video"?sec("Selected clip sound",
       slider("Clip volume",c.volume*100,0,150,1,pct,v=>c.volume=v/100),
       switchRow("Mute clip","",c.muted,v=>c.muted=v),
+      h("button",{class:"btn wide",style:{minHeight:"48px",marginBottom:"9px"},html:icon("keyframe",16),
+        onclick:()=>kfOpen("clip",c,"vol")},"◆ Clip sound keyframes — ride the level"),
       h("p",{class:"hint",html:"Mixing rule of thumb: voice at <b>100%</b>, music underneath at <b>15–25%</b>."})):null
   ];
 },
@@ -10858,13 +11606,13 @@ function finishExport(){
 const TOOLS=[
   ["add","Add","plus"],["edit","Edit","scissors"],["crop","Crop","crop"],["text","Text","type"],
   ["audio","Music","music"],["intro","Intro","clapper"],["transitions","Transition","transition"],
-  ["animate","Animate","animate"],["effects","Effects","wand"],
+  ["animate","Animate","animate"],["keyframes","Keyframes","keyframe"],["effects","Effects","wand"],
   ["speed","Speed","gauge"],["filters","Filters","sparkles"],["adjust","Adjust","sliders2"],
   ["stickers","Stickers","sticker"],["overlay","Overlay","layers"],["mask","Mask","mask"],
   ["canvas","Canvas","layout"],["quality","Quality","quality"]
 ];
 const TOOL_TITLES={add:"Add",edit:"Edit clip",crop:"Crop",speed:"Speed & reverse",filters:"Filters",adjust:"Adjust — light & colour",
-  mask:"Mask & cutout",transitions:"Transitions",animate:"Animation",effects:"Effects — AE style",quality:"Export quality",
+  mask:"Mask & cutout",transitions:"Transitions",animate:"Animation",keyframes:"Keyframes ◆",effects:"Effects — AE style",quality:"Export quality",
   text:"Text & captions",intro:"Intro & outro studio",stickers:"Stickers",overlay:"Overlays & layers",paper:"Paper unfold",audio:"Music & audio",canvas:"Canvas & project",learn:"Learn editing",feature:"Bar under the clip"};
 function panelShowing(){
   return window.innerWidth>900||$("#inspector").classList.contains("open");
@@ -11030,7 +11778,7 @@ function buildChrome(){
     h("div",{class:"chips"},
       ["Split & duplicate","<b>Crop</b>","<b>"+TRANSITIONS.length+" animated transitions</b>","<b>"+MOTIONS.length+" animations</b>",
        "Text & captions","<b>22 free music tracks</b>","<b>Video → audio</b>","Adjust colour","Reverse",
-       "<b>41 masks</b>","<b>Auto cutout</b>","<b>Customized cutout</b>","Animation speed & seconds","<b>"+(AE_EFFECTS.length-1)+" AE effects</b>","<b>Bars under the clip</b>","<b>Letters & words</b>","<b>Paper unfold</b>","<b>Layers inside layers</b>", "Green screen","Speed ramps","Filters","<b>Intros & outros</b>","<b>Design maker</b>","<b>1080p export</b>"]
+       "<b>41 masks</b>","<b>Auto cutout</b>","<b>Customized cutout</b>","Animation speed & seconds","<b>"+(AE_EFFECTS.length-1)+" AE effects</b>","<b>Bars under the clip</b>","<b>◆ Keyframes</b>","<b>Duck the music</b>","<b>Letters & words</b>","<b>Paper unfold</b>","<b>Layers inside layers</b>", "Green screen","Speed ramps","Filters","<b>Intros & outros</b>","<b>Design maker</b>","<b>1080p export</b>"]
       .map(c=>h("span",{html:c})))));
 }
 /* drag & drop + paste */
@@ -11056,6 +11804,13 @@ function initKeys(){
     if(e.code==="Space"){e.preventDefault();if(S.clips.length)setPlaying(!S.playing)}
     else if(e.key==="s"||e.key==="S")splitAtPlayhead();
     else if(e.key==="t"||e.key==="T"){if(S.clips.length)addText()}
+    else if(e.key==="k"||e.key==="K"){
+      const t=kfSelTarget()||kfTarget(); if(!t)return;
+      const chan=t.kind==="music"?"vol":(kfChannelsFor(t.kind,t.item).includes(kfChannel)?kfChannel:"move");
+      const r=kfEnsure(t.kind,t.item,chan,clamp(kfLocalNow(t.kind,t.item),0,kfDur(t.kind,t.item)));
+      kfSelId=r.kf.id; commit(); refresh();
+      toast("◆ "+KF_CHANS[chan].word+" keyframe at "+fmtS(r.kf.t)+" — "+kfName(t.kind,t.item));
+    }
     else if(e.key==="Delete"||e.key==="Backspace"){e.preventDefault();deleteSelected()}
     else if(e.key==="ArrowLeft"){seek(S.time-(e.shiftKey?1:1/30));pauseAllMedia()}
     else if(e.key==="ArrowRight"){seek(S.time+(e.shiftKey?1:1/30));pauseAllMedia()}
@@ -11084,6 +11839,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>fitStage()
 window.__cutroom={
   S,MEDIA,ELS,GAINS,snap,restore,refresh,commit,totalDur,applyCanvasSize,fitStage,pauseAllMedia,seek,elFor,toast,setTool,loadPractice,
   setTimelineZoom,motionParams,pinchState:()=>pinchActive?pinchActive.kind:null,
+  keyframes:{value:kfValue,list:kfsOf,ensure:kfEnsure,open:kfOpen,count:kfCount},
   resetHistory(){HIST=[snap()];FUT=[];syncUndoBtns()},
   clearAll(){
     pauseAllMedia();
