@@ -10,6 +10,28 @@
 
 .mt-1\.5{margin-top:.375rem}
 html,body{margin:0;padding:0;background:#0b0d13;color:#f2f4f8;font-family:Manrope,system-ui,sans-serif}
+/* pinch zoom: one finger still scrolls the timeline natively, but the
+   browser must not swallow a two-finger pinch as page zoom */
+#tlScroll{touch-action:pan-x pan-y}
+#tlZoomRow{display:none}
+#pinchChip{position:absolute;top:10px;left:50%;transform:translate(-50%,-4px);z-index:6;
+  padding:5px 13px;border-radius:99px;background:rgba(10,11,15,.82);border:1px solid rgba(18,220,180,.65);
+  color:#5fe8c8;font:800 14px/1.2 Manrope,system-ui,sans-serif;font-variant-numeric:tabular-nums;
+  letter-spacing:.01em;pointer-events:none;opacity:0;transition:opacity .16s ease,transform .16s ease}
+#pinchChip.show{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){#pinchChip{transition:none}}
+@media (max-width:900px){
+  #tlZoomRow.show{display:flex;align-items:center;gap:7px;flex:none;
+    padding:3px 10px 4px;background:#101218;border-bottom:1px solid var(--line)}
+  .tlzlab{font-size:11.5px;font-weight:800;color:var(--dim);white-space:nowrap;letter-spacing:-.01em}
+  #tlZoomRow input[type=range]{flex:1;min-width:0;height:32px}
+  .tlzbtn{flex:none;width:32px;height:30px;min-height:30px;display:grid;place-items:center;
+    border-radius:9px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+    font-size:17px;font-weight:800;line-height:1;padding:0}
+  .tlzbtn:active{color:var(--acc);border-color:rgba(18,220,180,.55)}
+  #tlZoomPct{flex:none;min-width:40px;text-align:right;font-size:11.5px;font-weight:800;
+    color:var(--acc);font-variant-numeric:tabular-nums}
+}
 </style>
 </head>
 <body>
@@ -1483,10 +1505,15 @@ function motionParams(name,local,dur){
     case "fadeZoom": r.alpha=q; r.s=1.18-.18*eIO(q); break;
     case "blurIn": r.blur=(1-q)*20; r.alpha=Math.min(1,q*1.8); r.s=1+(1-q)*.1; break;
     /* zoom & camera */
-    case "zoomIn": r.s=1+p*.28; break;
-    case "zoomOut": r.s=1.28-p*.28; break;
-    case "slowZoom": r.s=1.02+p*.12; break;
-    case "kenBurns": r.s=1.06+p*.2; r.ox=4-p*8; r.oy=2-p*4; break;
+    /* the plain zooms ease in AND out (eIO), so the camera settles
+       into the move and out of it instead of starting and stopping
+       at full speed. One set of maths, so the preview, the little
+       animated option previews and the export all move the same.
+       Crash zoom and step zoom keep their punch on purpose. */
+    case "zoomIn": r.s=1+eIO(p)*.28; break;
+    case "zoomOut": r.s=1.28-eIO(p)*.28; break;
+    case "slowZoom": r.s=1.02+eIO(p)*.12; break;
+    case "kenBurns": {const k=eIO(p); r.s=1.06+k*.2; r.ox=4-k*8; r.oy=2-k*4; break}
     case "pushPull": r.s=1+Math.sin(p*Math.PI)*.3; break;
     case "tiltZoom": r.s=1.08+p*.22; r.rot=-3+p*6; break;
     case "panL": r.s=1.18; r.ox=6-p*12; break;
@@ -5032,6 +5059,8 @@ function renderTimeline(){
   $("#trackOver").style.display=(S.overlays.length||S.clips.length)?"":"none";
   $("#trackAudio").style.display=(S.music||S.clips.length)?"":"none";
   updatePlayhead(false);
+  const zr=$("#tlZoomRow"); if(zr)zr.classList.toggle("show",S.clips.length>0);
+  syncTimelineZoomUI();
   $("#empty").hidden=S.clips.length>0||(S.tool==="intro"&&!!DST.draft);
   if(!renderTimeline._q){renderTimeline._q=true;requestAnimationFrame(()=>{renderTimeline._q=false;fitStage()})}
 }
@@ -5063,6 +5092,20 @@ function blockPointer(e,kind,item,el){
   const startX=e.clientX, orig=JSON.parse(JSON.stringify(item));
   const starts=clipStarts(); const idx=S.clips.indexOf(item);
   let moved=false;
+  /* this drag belongs to ONE finger. If a second finger turns it
+     into a pinch, the drag is put back exactly as it was — no
+     half-trimmed clip, no clip dragged to a new place by accident */
+  const pid=e.pointerId, pEpoch=pinchCount, order0=S.clips.slice();
+  let pinchAborted=false;
+  const abortPinch=()=>{
+    if(pinchAborted)return; pinchAborted=true;
+    if(!moved)return;
+    if(kind==="clip"){item.in=orig.in; item.out=orig.out;
+      S.clips.splice(0,S.clips.length,...order0)}
+    else{item.start=orig.start; item.dur=orig.dur;
+      if(orig.in!=null)item.in=orig.in}
+    renderTimeline();
+  };
   /* finger on the join between two videos? glow it and start the wait.
      Anywhere else, put a showing transition button away. */
   const join=kind==="clip"?joinAtPx(e.clientX-$("#tlInner").getBoundingClientRect().left):null;
@@ -5071,6 +5114,8 @@ function blockPointer(e,kind,item,el){
   if(!wasSel||handle||join||hadMark){renderTimeline();renderInspector();syncToolbar()}
   const m=MEDIA.get(item.mediaId);
   function onMove(ev){
+    if(ev.pointerId!==pid)return;
+    if(pinchCount!==pEpoch){abortPinch();return}
     const dt=(ev.clientX-startX)/S.pxPerSec;
     if(Math.abs(ev.clientX-startX)>7)moved=true; else return;
     clearTransMark(false);   /* it is a drag, not a tap on a join — clips win */
@@ -5101,9 +5146,11 @@ function blockPointer(e,kind,item,el){
     renderTimeline();
   }
   function onUp(ev){
+    if(ev.pointerId!==pid)return;
     window.removeEventListener("pointermove",onMove);
     window.removeEventListener("pointerup",onUp);
     window.removeEventListener("pointercancel",onUp);
+    if(pinchCount!==pEpoch){abortPinch();return}   /* it was a pinch, not a tap */
     if(moved){commit();renderTimeline();renderInspector()}
     else{
       // simple tap: jump playhead to tapped spot
@@ -5129,7 +5176,13 @@ function featPointer(ev,c,kind,e,el){
   const startX=ev.clientX, dur=clipDur(c), w0=featWindow(c,kind,e);
   const r20=v=>Math.round(v*20)/20;      /* twentieths: exact, not fiddly */
   let moved=false;
+  const pid=ev.pointerId, pEpoch=pinchCount, at0=e.at, dur0=e.dur;
+  let pinchAborted=false;
+  const abortPinch=()=>{ if(pinchAborted)return; pinchAborted=true;
+    if(moved){e.at=at0; e.dur=dur0; renderTimeline()} };
   function onMove(mv){
+    if(mv.pointerId!==pid)return;
+    if(pinchCount!==pEpoch){abortPinch();return}
     if(Math.abs(mv.clientX-startX)>5)moved=true; else return;
     const dt=(mv.clientX-startX)/S.pxPerSec;
     if(handle==="l"){
@@ -5145,9 +5198,11 @@ function featPointer(ev,c,kind,e,el){
     renderTimeline();                     /* the bar and its seconds, live */
   }
   function onUp(up){
+    if(up.pointerId!==pid)return;
     window.removeEventListener("pointermove",onMove);
     window.removeEventListener("pointerup",onUp);
     window.removeEventListener("pointercancel",onUp);
+    if(pinchCount!==pEpoch){abortPinch();return}   /* it was a pinch, not a tap */
     if(moved){commit();renderTimeline();renderInspector()}
     else{
       /* a tap also puts the playhead on the bar, so the preview is
@@ -5161,19 +5216,215 @@ function featPointer(ev,c,kind,e,el){
   window.addEventListener("pointerup",onUp);
   window.addEventListener("pointercancel",onUp);
 }
+/* ---------- pinch zoom, CapCut-style ----------
+   Two fingers, two jobs, and one finger keeps every job it already
+   had:
+   · On the TIMELINE a pinch spreads or squeezes the seconds (the
+     same 12–160 px a second as the zoom slider). The second under
+     the middle of the pinch stays under it, and sliding both fingers
+     sideways pans along the timeline while you zoom.
+   · On the PREVIEW a pinch scales the clip you are looking at, and
+     dragging both fingers moves it — written into the very same
+     scale / x / y as the Frame sliders (30–300%, ±50), so the
+     sliders, Reset, undo and the export all agree with the fingers.
+   The second finger is caught on the way down, before it can tap a
+   clip, a bar, a join or a button, and any one-finger drag already
+   under way puts itself back (pinchCount is how it knows). Native
+   one-finger timeline scrolling stays native: touch-action lets the
+   browser pan, and keeps only the pinch for us. */
+const TL_ZOOM_MIN=12, TL_ZOOM_MAX=160, TL_ZOOM_HOME=56;
+let pinchActive=null, pinchCount=0, pinchEndedAt=0;
+function syncTimelineZoomUI(){
+  const fill=((S.pxPerSec-TL_ZOOM_MIN)/(TL_ZOOM_MAX-TL_ZOOM_MIN)*100)+"%";
+  ["#tlZoomDesk","#tlZoomMob"].forEach(sel=>{
+    const el=$(sel); if(!el)return;
+    if(Math.abs(+el.value-S.pxPerSec)>.01)el.value=S.pxPerSec;
+    el.style.setProperty("--fill",fill);
+  });
+  const out=$("#tlZoomPct");
+  if(out)out.textContent=Math.round(S.pxPerSec/TL_ZOOM_HOME*100)+"%";
+}
+/* one door for every timeline zoom — pinch, slider, − and + — so
+   they can never disagree. anchor keeps a chosen second at a chosen
+   place on screen; without one, the playhead holds still if you can
+   see it, and the middle of the timeline does if you cannot. */
+function setTimelineZoom(pps,anchor){
+  const sc=$("#tlScroll"); if(!sc)return;
+  const next=clamp(pps,TL_ZOOM_MIN,TL_ZOOM_MAX);
+  let a=anchor;
+  if(!a){
+    const px=S.time*S.pxPerSec-sc.scrollLeft;
+    a=(px>=0&&px<=sc.clientWidth)?{time:S.time,offset:px}
+      :{time:(sc.scrollLeft+sc.clientWidth/2)/S.pxPerSec,offset:sc.clientWidth/2};
+  }
+  S.pxPerSec=next;
+  renderTimeline();
+  sc.scrollLeft=Math.max(0,a.time*next-a.offset);
+  syncTimelineZoomUI();
+}
+function pinchGeom(pts,ids){
+  const a=pts.get(ids[0]), b=pts.get(ids[1]);
+  if(!a||!b)return null;
+  return {d:Math.max(1,Math.hypot(b.x-a.x,b.y-a.y)),
+          x:(a.x+b.x)/2, y:(a.y+b.y)/2};
+}
+function initPinch(){
+  const sc=$("#tlScroll"), wrap=$("#screenWrap");
+  const tlPts=new Map(), pvPts=new Map();
+  const chip=h("div",{id:"pinchChip","aria-hidden":"true"});
+  wrap.append(chip);
+  let chipT=null;
+  const showChip=txt=>{chip.textContent=txt;chip.classList.add("show");clearTimeout(chipT)};
+  const hideChip=()=>{clearTimeout(chipT);
+    chipT=setTimeout(()=>chip.classList.remove("show"),650)};
+  /* rebuilding the timeline is the expensive part, so a fast pinch
+     renders once a frame with the newest finger positions, never a
+     queue of stale ones */
+  let raf=0, pending=null;
+  const queue=fn=>{pending=fn; if(raf)return;
+    raf=requestAnimationFrame(()=>{raf=0; const f=pending; pending=null; if(f)f()})};
+  const flush=()=>{if(raf)cancelAnimationFrame(raf); raf=0;
+    const f=pending; pending=null; if(f)f()};
+  const capture=(el,ids)=>ids.forEach(id=>{try{el.setPointerCapture(id)}catch(e){}});
+
+  const startTimeline=()=>{
+    const ids=[...tlPts.keys()].slice(0,2), g=pinchGeom(tlPts,ids);
+    if(!g)return;
+    pinchCount++;                 /* any drag under way puts itself back */
+    clearTransMark(false);        /* and no Transition button pops up mid-pinch */
+    const inner=$("#tlInner").getBoundingClientRect();
+    pinchActive={kind:"timeline",ids,d0:g.d,pps0:S.pxPerSec,
+      time:(g.x-inner.left)/S.pxPerSec};
+    capture(sc,ids);
+  };
+  const moveTimeline=()=>{
+    const p=pinchActive, g=pinchGeom(tlPts,p.ids); if(!g)return;
+    const offset=g.x-sc.getBoundingClientRect().left;
+    const pps=p.pps0*g.d/p.d0;
+    queue(()=>setTimelineZoom(pps,{time:p.time,offset}));
+  };
+
+  const startPreview=()=>{
+    /* the studio and the paint brush own the preview while they are
+       open; an export owns everything */
+    if(!S.clips.length||S.exporting)return;
+    if(S.tool==="intro"&&DST.draft)return;
+    if(paintTool&&S.tool==="mask"&&maskTab==="custom")return;
+    const at=clipAt(S.time); if(!at)return;
+    const ids=[...pvPts.keys()].slice(0,2), g=pinchGeom(pvPts,ids);
+    const rect=screen.getBoundingClientRect();
+    if(!g||!rect.width||!rect.height)return;
+    /* the picked clip when it is the one on screen; if the playhead
+       has moved on, the clip you can actually see — never a clip
+       somewhere else, zooming where you cannot watch it */
+    const picked=selClip();
+    const c=picked&&picked.id===at.clip.id?picked:at.clip;
+    pinchCount++;
+    setPlaying(false);
+    clearTransMark(false);
+    featSel=null; S.sel={kind:"clip",id:c.id};
+    const mo=motionOf(c,at.local,at.dur);
+    pinchActive={kind:"preview",ids,d0:g.d,clip:c,
+      scale0:c.scale,x0:c.x,y0:c.y,mox:mo.ox,moy:mo.oy,
+      px0:((g.x-rect.left)/rect.width-.5)*100,
+      py0:((g.y-rect.top)/rect.height-.5)*100,
+      changed:false};
+    capture(screen,ids);
+    renderTimeline();             /* the white border lands on this clip */
+    showChip(Math.round(c.scale*100)+"%");
+  };
+  const movePreview=()=>{
+    const p=pinchActive, g=pinchGeom(pvPts,p.ids); if(!g)return;
+    const c=p.clip; if(!S.clips.includes(c))return;
+    const rect=screen.getBoundingClientRect();
+    if(!rect.width||!rect.height)return;
+    c.scale=Math.round(clamp(p.scale0*g.d/p.d0,.3,3)*1000)/1000;
+    const k=c.scale/p.scale0;
+    const px=((g.x-rect.left)/rect.width-.5)*100;
+    const py=((g.y-rect.top)/rect.height-.5)*100;
+    /* the spot under the fingers stays under the fingers: spreading
+       zooms into that spot, and sliding both fingers carries the
+       clip with them one for one. An animation's own offset is in
+       the sums, so a clip mid-Ken Burns does not jump. */
+    c.x=Math.round(clamp(px-k*(p.px0-(p.x0+p.mox))-p.mox,-50,50)*10)/10;
+    c.y=Math.round(clamp(py-k*(p.py0-(p.y0+p.moy))-p.moy,-50,50)*10)/10;
+    p.changed=Math.abs(c.scale-p.scale0)>.001
+      ||Math.abs(c.x-p.x0)>.05||Math.abs(c.y-p.y0)>.05;
+    showChip(Math.round(c.scale*100)+"%");
+  };
+
+  const endPinch=()=>{
+    if(!pinchActive)return;
+    flush();                      /* the last finger position counts */
+    const p=pinchActive; pinchActive=null; pinchEndedAt=Date.now();
+    if(p.kind==="preview"){
+      hideChip();
+      if(p.changed){commit(); renderTimeline(); renderInspector()}
+    }
+  };
+
+  /* caught on the way DOWN, in the capture phase: finger two never
+     reaches a clip, a bar, the ruler, a join or a button */
+  sc.addEventListener("pointerdown",e=>{
+    if(e.pointerType==="mouse"&&e.button!==0)return;
+    tlPts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(tlPts.size<2)return;
+    e.preventDefault(); e.stopPropagation();
+    if(!pinchActive)startTimeline();
+  },true);
+  wrap.addEventListener("pointerdown",e=>{
+    if(e.target!==screen)return;
+    if(e.pointerType==="mouse"&&e.button!==0)return;
+    pvPts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pvPts.size<2)return;
+    e.preventDefault(); e.stopPropagation();
+    if(!pinchActive)startPreview();
+  },true);
+  /* a pinch that happened to start on Add media, a lane button or the
+     Transition button must not press it on the way out */
+  sc.addEventListener("click",e=>{
+    if(pinchActive||Date.now()-pinchEndedAt<400){
+      e.preventDefault(); e.stopPropagation();
+    }
+  },true);
+  window.addEventListener("pointermove",e=>{
+    if(tlPts.has(e.pointerId))tlPts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pvPts.has(e.pointerId))pvPts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(!pinchActive||!pinchActive.ids.includes(e.pointerId))return;
+    e.preventDefault();
+    if(pinchActive.kind==="timeline")moveTimeline(); else movePreview();
+  },{capture:true,passive:false});
+  const release=e=>{
+    tlPts.delete(e.pointerId); pvPts.delete(e.pointerId);
+    if(pinchActive&&pinchActive.ids.includes(e.pointerId))endPinch();
+  };
+  window.addEventListener("pointerup",release,true);
+  window.addEventListener("pointercancel",release,true);
+}
 /* ruler scrub */
 function initRuler(){
   const ruler=$("#ruler");
   ruler.addEventListener("pointerdown",e=>{
+    const pid=e.pointerId, pEpoch=pinchCount, time0=S.time;
     ensureAudio(); setPlaying(false); clearTransMark(true);
     const move=ev=>{
+      if(ev.pointerId!==pid||pinchCount!==pEpoch)return;
       const rect=$("#tlInner").getBoundingClientRect();
       seek((ev.clientX-rect.left)/S.pxPerSec);
     };
     move(e);
-    const up=()=>{window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",up)};
+    const up=ev=>{
+      if(ev.pointerId!==pid)return;
+      window.removeEventListener("pointermove",move);
+      window.removeEventListener("pointerup",up);
+      window.removeEventListener("pointercancel",up);
+      /* pinching the ruler zooms the timeline; it does not also
+         throw the playhead to wherever the first finger landed */
+      if(pinchCount!==pEpoch)seek(time0);
+    };
     window.addEventListener("pointermove",move);
     window.addEventListener("pointerup",up);
+    window.addEventListener("pointercancel",up);
   });
 }
 /* drag text / overlays right on the preview */
@@ -5205,9 +5456,11 @@ function initCanvasDrag(){
       DST.selEl=item.id; DST.playing=false; syncDesignPlayBtn();
       refresh();
       let moved=false;
+      const pid=e.pointerId;
       const startItem={x:item.x,y:item.y};
       const frame=item._frame||null;
       const move=ev=>{
+        if(ev.pointerId!==pid)return;
         moved=true;
         const dx=(ev.clientX-r.left)/r.width*CW-px, dy=(ev.clientY-r.top)/r.height*CH-py;
         if(frame){
@@ -5220,7 +5473,8 @@ function initCanvasDrag(){
           item.y=clamp(startItem.y+dy/CH*100,-20,120);
         }
       };
-      const up=()=>{
+      const up=ev=>{
+        if(ev.pointerId!==pid)return;
         window.removeEventListener("pointermove",move);
         window.removeEventListener("pointerup",up);
         window.removeEventListener("pointercancel",up);
@@ -5247,11 +5501,14 @@ function initCanvasDrag(){
                     Math.round(clamp((ev.clientY-r.top)/r.height*100,0,100)*10)/10];
       const st={tool:paintTool,size:paintBrush,pts:[pt(e)]};
       cutoutOf(c).strokes.push(st);
+      const pid=e.pointerId;
       const move=ev=>{
+        if(ev.pointerId!==pid)return;
         const p=pt(ev), last=st.pts[st.pts.length-1];
         if(Math.hypot(p[0]-last[0],p[1]-last[1])>.6&&st.pts.length<600)st.pts.push(p);
       };
-      const up=()=>{window.removeEventListener("pointermove",move);
+      const up=ev=>{if(ev.pointerId!==pid)return;
+        window.removeEventListener("pointermove",move);
         window.removeEventListener("pointerup",up);
         window.removeEventListener("pointercancel",up);
         commit();renderTimeline();renderInspector()};
@@ -5282,9 +5539,15 @@ function initCanvasDrag(){
     if(panelShowing())S.tool=kind==="text"?"text":"overlay";
     renderTimeline();renderInspector();syncToolbar();
     let moved=false;
+    const pid=e.pointerId, pEpoch=pinchCount;
     const startItem={x:item.x,y:item.y};
     const frame=kind==="overlay"&&item._frame?item._frame:null;
+    let pinchAborted=false;
+    const abortPinch=()=>{ if(pinchAborted)return; pinchAborted=true;
+      item.x=startItem.x; item.y=startItem.y };
     const move=ev=>{
+      if(ev.pointerId!==pid)return;
+      if(pinchCount!==pEpoch){abortPinch();return}
       moved=true;
       const dx=(ev.clientX-r.left)/r.width*CW-px, dy=(ev.clientY-r.top)/r.height*CH-py;
       if(frame){
@@ -5299,10 +5562,16 @@ function initCanvasDrag(){
         item.y=clamp(startItem.y+dy/CH*100,-5,105);
       }
     };
-    const up=()=>{window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",up);
+    const up=ev=>{
+      if(ev.pointerId!==pid)return;
+      window.removeEventListener("pointermove",move);
+      window.removeEventListener("pointerup",up);
+      window.removeEventListener("pointercancel",up);
+      if(pinchCount!==pEpoch){abortPinch();return}  /* it became a pinch */
       if(moved){commit();renderInspector()}};
     window.addEventListener("pointermove",move);
     window.addEventListener("pointerup",up);
+    window.addEventListener("pointercancel",up);
   });
 }
 
@@ -8825,6 +9094,7 @@ edit(){
         gbtn("rotate","Rotate 90°",()=>{c.rot=(c.rot+90)%360;commit();refresh()}),
         gbtn("shrink","Reset",()=>{Object.assign(c,{scale:1,x:0,y:0,rot:0,flipH:false,flipV:false});commit();refresh()})),
       h("div",{style:{height:"8px"}}),
+      h("p",{class:"hint",style:{margin:"0 0 10px"},html:"Faster with your fingers: <b>pinch the preview</b> with two fingers to zoom this clip, and keep both fingers down and drag to move it. The sliders below are the same zoom and place."}),
       slider("Zoom",c.scale*100,30,300,1,pct,v=>c.scale=v/100),
       slider("Move left / right",c.x,-50,50,1,signed,v=>c.x=v),
       slider("Move up / down",c.y,-50,50,1,signed,v=>c.y=v),
@@ -10582,10 +10852,10 @@ function buildChrome(){
       setPlaying(!S.playing)}});
   const loopBtn=h("button",{class:"tbtn hideM",title:"Loop playback",html:icon("reverse",16),
     onclick:e=>{S.loop=!S.loop;e.currentTarget.classList.toggle("on",S.loop)}});
-  const zoom=h("input",{type:"range",min:12,max:160,step:2,value:S.pxPerSec,"aria-label":"Timeline zoom"});
-  zoom.style.setProperty("--fill",((S.pxPerSec-12)/148*100)+"%");
-  zoom.addEventListener("input",()=>{S.pxPerSec=+zoom.value;
-    zoom.style.setProperty("--fill",((S.pxPerSec-12)/148*100)+"%");renderTimeline()});
+  const zoom=h("input",{type:"range",id:"tlZoomDesk",min:TL_ZOOM_MIN,max:TL_ZOOM_MAX,step:1,
+    value:S.pxPerSec,"aria-label":"Timeline zoom",
+    title:"Timeline zoom — or pinch the timeline with two fingers"});
+  zoom.addEventListener("input",()=>setTimelineZoom(+zoom.value));
   tr.append(
     h("button",{class:"iconbtn",title:"Back to start","aria-label":"Back to start",html:icon("skipB",18),onclick:()=>{seek(0);pauseAllMedia()}}),
     play,
@@ -10603,6 +10873,25 @@ function buildChrome(){
       toast("Canvas "+S.aspect)}},"Ratio"),
     h("div",{class:"zoomctl"},h("span",{html:icon("shrink",14)}),zoom,h("span",{html:icon("expand",14)}))
   );
+
+  /* timeline zoom on a phone, out in the open: the transport slider
+     is desktop-only, and a pinch nobody told you about may as well
+     not exist. Label, −, slider, + and the percent, above the very
+     timeline it spreads and squeezes. */
+  const mobZoom=h("input",{type:"range",id:"tlZoomMob",min:TL_ZOOM_MIN,max:TL_ZOOM_MAX,step:1,
+    value:S.pxPerSec,"aria-label":"Timeline zoom"});
+  mobZoom.addEventListener("input",()=>setTimelineZoom(+mobZoom.value));
+  const zbtn=(glyph,dir,aria)=>h("button",{type:"button",class:"tlzbtn",
+    "aria-label":aria,title:aria,text:glyph,
+    onclick:()=>setTimelineZoom(S.pxPerSec*(dir>0?1.3:1/1.3))});
+  const zoomRow=h("div",{id:"tlZoomRow","aria-label":"Timeline zoom — or pinch the timeline with two fingers"},
+    h("span",{class:"tlzlab",text:"Timeline zoom"}),
+    zbtn("−",-1,"Zoom timeline out"),
+    mobZoom,
+    zbtn("+",1,"Zoom timeline in"),
+    h("output",{id:"tlZoomPct",text:"100%"}));
+  $("#timeline").insertBefore(zoomRow,$("#tlScroll"));
+  syncTimelineZoomUI();
 
   // toolbar
   const tb=$("#toolbar");
@@ -10669,7 +10958,7 @@ function initKeys(){
 }
 /* ---------- go ---------- */
 buildChrome();
-initRuler(); initCanvasDrag(); initDrop(); initKeys();
+initPinch(); initRuler(); initCanvasDrag(); initDrop(); initKeys();
 applyCanvasSize();
 HIST=[snap()]; syncUndoBtns();
 refresh();
@@ -10681,6 +10970,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>fitStage()
 /* ===== Cutroom app bridge: dashboard, autosave, resume ===== */
 window.__cutroom={
   S,MEDIA,ELS,GAINS,snap,restore,refresh,commit,totalDur,applyCanvasSize,fitStage,pauseAllMedia,seek,elFor,toast,setTool,loadPractice,
+  setTimelineZoom,motionParams,pinchState:()=>pinchActive?pinchActive.kind:null,
   resetHistory(){HIST=[snap()];FUT=[];syncUndoBtns()},
   clearAll(){
     pauseAllMedia();
